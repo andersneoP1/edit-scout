@@ -250,7 +250,7 @@ function Desk({ initial }: { initial: Workspace }) {
       (page === 'favorites' ? x.state.favorite : x.state.saved) &&
       (!dbStatus || dbStatus === x.state.status) &&
       (!dbTopic || dbTopic === c.topic) &&
-      [c.name, '@' + c.username, c.topic, x.state.note]
+      [c.name, c.username ? '@' + c.username : '', c.topic, x.state.note]
         .join(' ')
         .toLowerCase()
         .includes(dbQuery.trim().toLowerCase())

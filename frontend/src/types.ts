@@ -40,42 +40,69 @@ export type State = {
   status: Status
   note: string
 }
+export type EvidenceStatus =
+  | 'not_analyzed'
+  | 'queued'
+  | 'analyzing'
+  | 'completed'
+  | 'insufficient_data'
+  | 'failed'
+  | 'manual_review'
+export type PublicationAnalysis = {
+  origin: 'demo' | 'manual' | 'local_analysis' | null
+  status: EvidenceStatus
+  editing: number | null
+  filming: number | null
+  confidence: number | null
+  completeness: number | null
+  metrics: Record<string, number | null>
+  user_rating: string | null
+}
 export type Creator = {
   id: string
   name: string
-  username: string
-  avatar: number
-  female: boolean
   platform: Platform
-  topic: string
-  bio: string
-  followers: number
-  views: number
-  last: string
-  monthly: number
-  format: string
-  language: string
+  username: string | null
+  avatar: number | null
+  female: boolean | null
+  topic: string | null
+  bio: string | null
+  followers: number | null
+  views: number | null
+  last: string | null
+  monthly: number | null
+  format: string | null
+  language: string | null
   product: string | null
   contact: string | null
-  posts: { title: string; seconds: number; views: number; published: string }[]
-  filming: number
-  subtitles: boolean
-  inserts: boolean
-  shorts: boolean
+  posts: {
+    title: string
+    seconds: number | null
+    views: number | null
+    published: string | null
+    analysis: PublicationAnalysis
+  }[]
+  filming: number | null
+  subtitles: boolean | null
+  inserts: boolean | null
+  shorts: boolean | null
   metrics: Record<string, number | null>
+  availability: Record<string, 'known' | 'absent' | 'unknown' | 'not_analyzed' | 'unavailable' | 'error'>
 }
 export type Person = {
   creator: Creator
   state: State
   analysis: {
-    editing: number
-    confidence: number
+    editing: number | null
+    confidence: number | null
+    status: EvidenceStatus
+    completeness: number | null
     strengths: string[]
     weaknesses: string[]
     services: string[]
     verify: string[]
   }
-  match: { score: number; priority: string; factors: Weights; reason: string }
+  match: { score: number | null; priority: string; factors: Partial<Weights>; reason: string }
 }
 export type Choices = {
   topic: string[]

@@ -17,7 +17,9 @@ function Thumbnail({ c, index }: { c: Creator; index: number }) {
       </span>
       <Portrait c={c} />
       <time>
-        {Math.floor(post.seconds / 60)}:{String(post.seconds % 60).padStart(2, '0')}
+        {post.seconds === null
+          ? '—'
+          : Math.floor(post.seconds / 60) + ':' + String(post.seconds % 60).padStart(2, '0')}
       </time>
     </span>
   )
@@ -55,20 +57,20 @@ function Overview({ p }: { p: Person }) {
         </div>
         <div>
           <dt>В месяц</dt>
-          <dd>{c.monthly} публ.</dd>
+          <dd>{c.monthly === null ? '—' : c.monthly + ' публ.'}</dd>
         </div>
       </dl>
       <div className="rationale">
         <Lightbulb />
         <div>
           <h3>
-            {m.priority} · {m.score} из 100
+            {m.priority} · {m.score === null ? '—' : m.score + ' из 100'}
           </h3>
           <p>
             {m.reason}{' '}
             {c.format === 'Говорящая голова'
               ? 'Разговорный формат подходит для монтажа по тезисам.'
-              : c.monthly >= 5
+              : c.monthly !== null && c.monthly >= 5
                 ? 'Новых выпусков хватает для месячного пакета.'
                 : 'Проверьте объём материала за месяц.'}
           </p>
@@ -79,6 +81,7 @@ function Overview({ p }: { p: Person }) {
           <Image />
           Примеры публикаций
         </h3>
+        {!c.posts.length && <p>Публикации недоступны</p>}
         <div className="posts">
           {c.posts.map((post, i) => (
             <button key={post.title} onClick={() => show(i)}>
@@ -97,15 +100,17 @@ function Overview({ p }: { p: Person }) {
           Язык: c.language,
           Формат: c.format,
           'Последний выпуск': day(c.last, true),
-          'Свой продукт': c.product || 'Не указан',
-          'Демо-контакт': c.contact || 'Нет открытого контакта',
-          'Короткие нарезки': c.shorts ? 'Есть' : 'Нет',
-          Субтитры: c.subtitles ? 'Есть' : 'Нет',
-          Видеовставки: c.inserts ? 'Есть' : 'Нет',
+          'Свой продукт':
+            c.product ?? (c.availability.product === 'absent' ? 'Не указан' : 'Неизвестно'),
+          'Демо-контакт':
+            c.contact ?? (c.availability.contact === 'absent' ? 'Нет открытого контакта' : 'Неизвестно'),
+          'Короткие нарезки': c.shorts === null ? 'Неизвестно' : c.shorts ? 'Есть' : 'Нет',
+          Субтитры: c.subtitles === null ? 'Неизвестно' : c.subtitles ? 'Есть' : 'Нет',
+          Видеовставки: c.inserts === null ? 'Неизвестно' : c.inserts ? 'Есть' : 'Нет',
         }).map(([k, v]) => (
           <div key={k}>
             <dt>{k}</dt>
-            <dd>{v}</dd>
+            <dd>{v ?? 'Неизвестно'}</dd>
           </div>
         ))}
       </dl>
@@ -119,6 +124,19 @@ function Overview({ p }: { p: Person }) {
       {preview !== undefined && (
         <Modal title={c.posts[preview].title} close={() => show(undefined)}>
           <Thumbnail c={c} index={preview} />
+          <dl className="facts">
+            {Object.entries({
+              Монтаж: c.posts[preview].analysis.editing,
+              Съёмка: c.posts[preview].analysis.filming,
+              Полнота: c.posts[preview].analysis.completeness,
+              Уверенность: c.posts[preview].analysis.confidence,
+            }).map(([key, v]) => (
+              <div key={key}>
+                <dt>{key} · демо</dt>
+                <dd>{v === null ? 'Неизвестно' : v + '/100'}</dd>
+              </div>
+            ))}
+          </dl>
           <p>
             Демообложка · {number(c.posts[preview].views)} просмотров ·{' '}
             {day(c.posts[preview].published, true)}
@@ -134,22 +152,24 @@ function Analysis({ p, weights }: { p: Person; weights: Weights }) {
   return (
     <>
       <p>
-        Демоанализ по трём вымышленным публикациям. Значения заданы в примерах, видео не обрабатывалось.
+        {a.editing === null
+          ? 'Недостаточно данных об обработке видео.'
+          : 'Демоанализ по синтетическим признакам. Видео не обрабатывалось.'}
       </p>
       <dl className="numbers">
         <div>
           <dt>Монтаж</dt>
-          <dd>{a.editing}/100</dd>
+          <dd>{a.editing === null ? '—' : a.editing + '/100'}</dd>
           <small>{quality(a.editing)}</small>
         </div>
         <div>
           <dt>Съёмка</dt>
-          <dd>{c.filming}/100</dd>
+          <dd>{c.filming === null ? '—' : c.filming + '/100'}</dd>
           <small>{quality(c.filming)}</small>
         </div>
         <div>
           <dt>Уверенность</dt>
-          <dd>{a.confidence}%</dd>
+          <dd>{a.confidence === null ? '—' : a.confidence + '%'}</dd>
           <small>По полноте данных</small>
         </div>
       </dl>
@@ -196,7 +216,7 @@ function Analysis({ p, weights }: { p: Person; weights: Weights }) {
       <section>
         <h3>
           <ListChecks />
-          Соответствие · {m.score} из 100
+          Соответствие · {m.score === null ? '—' : m.score + ' из 100'}
         </h3>
         <p>{m.reason} Итог учитывает пользу услуги, формат и регулярность работы.</p>
         <dl className="facts">
@@ -204,7 +224,7 @@ function Analysis({ p, weights }: { p: Person; weights: Weights }) {
             <div key={k}>
               <dt>{factors[k]}</dt>
               <dd>
-                {m.factors[k]} × {weights[k]}%
+                {m.factors[k] ?? '—'} × {weights[k]}%
               </dd>
             </div>
           ))}
@@ -251,7 +271,7 @@ export function Profile({
           <Avatar c={c} />
           <div className="grow">
             <h2>{c.name}</h2>
-            <small>@{c.username}</small>
+            <small>{c.username ? '@' + c.username : '—'}</small>
             <p>
               {c.platform} · {c.topic}
             </p>

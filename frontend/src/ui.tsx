@@ -141,6 +141,12 @@ export function Select({
 }
 export function Score({ person: p }: { person: Person }) {
   const n = p.match.score
+  if (n === null)
+    return (
+      <span className="score" title="Требуется проверка">
+        —
+      </span>
+    )
   return (
     <span
       className="score"

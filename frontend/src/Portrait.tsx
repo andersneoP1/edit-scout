@@ -58,6 +58,7 @@ const fringes = [
 
 export function Portrait({ c }: { c: Creator }) {
   const id = useId()
+  if (c.avatar === null) return <span>{c.name.slice(0, 1)}</span>
   const f = c.female
   const n = c.avatar * 37 + Math.floor(c.avatar / 7) * 13 + 5
   const [light, dark, hair, shirt] = palettes[n % palettes.length]

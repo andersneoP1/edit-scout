@@ -65,7 +65,8 @@ const themes: Record<string, typeof Tag> = {
   Медицина: HeartPulse,
 }
 
-function Editing({ n }: { n: number }) {
+function Editing({ n }: { n: number | null }) {
+  if (n === null) return <span className="editing">Неизвестно</span>
   return (
     <span className={'editing ' + (n < 40 ? 'low' : n < 70 ? 'mid' : 'high')} title={n + ' из 100'}>
       <span className="bars">
@@ -78,7 +79,8 @@ function Editing({ n }: { n: number }) {
   )
 }
 
-function activity(s: string) {
+function activity(s: string | null) {
+  if (!s) return 'Нет даты'
   const today = new Date()
   today.setHours(0, 0, 0, 0)
   const days = Math.round((today.getTime() - new Date(s + 'T00:00').getTime()) / 86400000)
@@ -150,7 +152,7 @@ export function Results({
         <Avatar c={c} />
         <span className="min-w-0">
           <strong>{c.name}</strong>
-          <small>@{c.username}</small>
+          <small>{c.username ? '@' + c.username : '—'}</small>
         </span>
       </button>
     )
@@ -185,7 +187,7 @@ export function Results({
   }
   function card(p: Person) {
     const c = p.creator
-    const Topic = themes[c.topic] || Tag
+    const Topic = themes[c.topic ?? ''] || Tag
     return (
       <article
         className={'creator ' + (chosen.includes(c.id) ? 'selected' : '')}
@@ -201,7 +203,7 @@ export function Results({
         <div className="details">
           <span>
             <Topic />
-            {c.topic}
+            {c.topic ?? 'Без темы'}
           </span>
           <i />
           <span title={'Последняя публикация · ' + day(c.last, true)}>

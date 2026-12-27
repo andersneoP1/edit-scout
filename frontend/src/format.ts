@@ -24,29 +24,31 @@ export const stages = [
   'Удаление дубликатов',
   'Формирование результатов',
 ]
-export const number = (n: number) => n.toLocaleString('ru-RU')
-export function day(s: string, year = false) {
+export const number = (n: number | null) => (n === null ? '—' : n.toLocaleString('ru-RU'))
+export function day(s: string | null, year = false) {
+  if (!s) return '—'
   return new Date(s + 'T12:00')
     .toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: year ? 'numeric' : undefined })
     .replace(' г.', '')
 }
-export function quality(n: number) {
+export function quality(n: number | null) {
+  if (n === null) return 'Неизвестно'
   return n >= 70 ? 'Высокое' : n >= 40 ? 'Среднее' : 'Низкое'
 }
 export function ranked(people: Person[], sort: Sort) {
+  function value(x: Person) {
+    if (sort === 'score') return x.match.score
+    if (sort === 'editing') return x.analysis.editing
+    if (sort === 'recent') return x.creator.last
+    return x.creator[sort]
+  }
   return [...people].sort((a, b) => {
-    switch (sort) {
-      case 'score':
-        return b.match.score - a.match.score
-      case 'editing':
-        return a.analysis.editing - b.analysis.editing
-      case 'recent':
-        return b.creator.last.localeCompare(a.creator.last)
-      case 'name':
-        return a.creator.name.localeCompare(b.creator.name, 'ru')
-      default:
-        return b.creator[sort] - a.creator[sort]
-    }
+    const x = value(a),
+      y = value(b)
+    if (x === null || y === null) return Number(x === null) - Number(y === null)
+    if (typeof x === 'string')
+      return sort === 'name' ? x.localeCompare(String(y), 'ru') : String(y).localeCompare(x)
+    return (x - Number(y)) * (sort === 'editing' ? 1 : -1)
   })
 }
 export function validate(f: Filters) {
