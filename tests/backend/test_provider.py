@@ -3,7 +3,7 @@ import asyncio
 import pytest
 from pydantic import ValidationError
 
-from backend.live.provider import Options, YouTubeProvider
+from backend.live.provider import Options, PageDetails, YouTubeProvider
 from backend.live.quota import LiveError
 from backend.live.youtube import Cost
 
@@ -103,6 +103,28 @@ def test_empty_and_malformed():
     ):
         with pytest.raises(LiveError, match="response"):
             run(Client([bad]))
+
+
+def test_partial_overlap_keeps_order_and_only_loads_missing_details():
+    def hit(identifier):
+        return {"id": {"videoId": identifier}, "snippet": {"title": identifier}}
+
+    client = Client([hit("gone"), hit("v1")])
+    provider = YouTubeProvider(client)
+    details = PageDetails()
+
+    async def two_pages():
+        for q in ("опыт", "ошибки"):
+            page = await provider.page(q, Options(), "test", "topic", Cost(), 10, details=details)
+            client.items = [hit("v2"), hit("v1"), hit("gone"), hit("v2")]
+        return page
+
+    page = asyncio.run(two_pages())
+    assert [i["video"] for i in page["items"]] == ["v2", "v1", "gone", "v2"]
+    assert [m for m, _ in client.calls] == ["search", "videos", "channels", "search", "videos"]
+    assert client.calls[-1][1]["id"] == "v2"
+    assert "madeForKids" in client.calls[-1][1]["fields"]
+    assert page["items"][2]["madeForKids"] is None
 
 
 @pytest.mark.parametrize(

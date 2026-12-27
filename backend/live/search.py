@@ -9,7 +9,7 @@ from uuid import uuid4
 from pydantic import Field, model_validator
 
 from ..domain import Model
-from .provider import Options, YouTubeProvider
+from .provider import Options, PageDetails, YouTubeProvider
 from .quota import LiveError, Mode
 from .youtube import Cost
 
@@ -109,10 +109,18 @@ class YouTubeSearchService:
 
     async def _run(self, job, spec, token, limit):
         status, error = "done", None
+        details = PageDetails()
         try:
             for query in spec.queries:
                 page = await self.provider.page(
-                    query, spec.options, self.credentials.key(), spec.mode, self.cost, limit, token
+                    query,
+                    spec.options,
+                    self.credentials.key(),
+                    spec.mode,
+                    self.cost,
+                    limit,
+                    token,
+                    details,
                 )
                 self.credentials.last_check = "connected"
                 with self.store.transaction() as db:

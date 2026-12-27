@@ -54,9 +54,15 @@ def test_search_page_history_and_replay():
         topic = dict(MANUAL, mode="topic", topics=["Бизнес"], queries=["запуск", "аренда"])
         c.post("search", json=topic)
         latest = finished(c)["history"][0]
-        assert latest["completed"] == 2 and latest["spent"]["other"] == 4
+        # Одинаковые результаты двух фраз требуют только одной пары пакетных запросов.
+        assert latest["completed"] == 2 and latest["spent"] == {"search": 2, "other": 2}
+        first, second = c.get("results/" + latest["id"]).json()
+        assert first["items"] == second["items"] and first["query"] != second["query"]
+        assert first["items"][0]["madeForKids"] is False
         assert c.post("search", json=latest["spec"]).is_success
-        assert finished(c)["quota"]["used"]["topic"] == 4
+        again = finished(c)
+        assert again["quota"]["used"]["topic"] == 4
+        assert again["history"][0]["spent"]["other"] == 2
         c.delete(f"history/{job}")
         assert c.get(f"results/{job}").status_code == 409
         with c.app.state.live.transaction() as db:

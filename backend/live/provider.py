@@ -1,5 +1,6 @@
 """Проекция публичных полей. Место и принадлежность ролика определяет search.list."""
 
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
@@ -93,6 +94,7 @@ class Statistics(BaseModel):
 
 class Status(BaseModel):
     embeddable: bool | None = None
+    madeForKids: bool | None = None
 
 
 class Details(BaseModel):
@@ -113,7 +115,15 @@ class Channel(BaseModel):
     statistics: Statistics = Field(default_factory=Statistics)
 
 
-def present(hit: Hit, video: Video | None, channels: dict[str, Channel]):
+@dataclass
+class PageDetails:
+    """Только на время одного поиска. Пропуски тоже учитываются."""
+
+    videos: dict[str, Video | None] = field(default_factory=dict)
+    channels: dict[str, Channel | None] = field(default_factory=dict)
+
+
+def present(hit: Hit, video: Video | None, channels: dict[str, Channel | None]):
     original = hit.snippet
     snippet = video.snippet if video else original
     cid = snippet.channelId or original.channelId
@@ -130,6 +140,7 @@ def present(hit: Hit, video: Video | None, channels: dict[str, Channel]):
         "views": video.statistics.viewCount if video else None,
         "duration": video.contentDetails.duration if video else None,
         "embed": video.status.embeddable if video else None,
+        "madeForKids": video.status.madeForKids if video else None,
         "channel": cid,
         "name": channel.snippet.title if channel else snippet.channelTitle or original.channelTitle,
         "handle": channel.snippet.customUrl if channel else None,
@@ -155,6 +166,7 @@ class YouTubeProvider:
         cost: Cost,
         auto_limit: int,
         token: str | None = None,
+        details: PageDetails | None = None,
     ):
         async def fetch(method, **params):
             return await self.client.call(method, params, key, mode, cost, auto_limit)
@@ -170,23 +182,26 @@ class YouTubeProvider:
             if token:
                 params["pageToken"] = token
             page = Page.model_validate(await fetch("search", **params))
-            ids = list(dict.fromkeys(hit.id.videoId for hit in page.items))
-            videos = {}
-            channels = {}
+            details = details or PageDetails()
+            videos, channels = details.videos, details.channels
+            ids = dict.fromkeys(h.id.videoId for h in page.items if h.id.videoId not in videos)
             if ids:
                 data = await fetch(
                     "videos",
-                    part="snippet,statistics,status,contentDetails",
+                    part="id,snippet,statistics,status,contentDetails",
                     id=",".join(ids),
-                    fields=f"items(id,{SNIPPET},statistics/viewCount,status/embeddable,contentDetails/duration)",
+                    fields=f"items(id,{SNIPPET},statistics/viewCount,status(embeddable,madeForKids),contentDetails/duration)",
                 )
-                videos = {v.id: v for v in map(Video.model_validate, data["items"]) if v.id in ids}
+                videos.update(ids)
+                videos.update(
+                    {v.id: v for v in map(Video.model_validate, data["items"]) if v.id in ids}
+                )
             authors = dict.fromkeys(
-                (videos[h.id.videoId].snippet.channelId if h.id.videoId in videos else None)
+                (video.snippet.channelId if (video := videos[h.id.videoId]) else None)
                 or h.snippet.channelId
                 for h in page.items
             )
-            authors.pop(None, None)
+            authors = {key: None for key in authors if key and key not in channels}
             if authors:
                 data = await fetch(
                     "channels",
@@ -194,9 +209,10 @@ class YouTubeProvider:
                     id=",".join(authors),
                     fields="items(id,snippet(title,customUrl,thumbnails),statistics(subscriberCount,hiddenSubscriberCount))",
                 )
-                channels = {
-                    c.id: c for c in map(Channel.model_validate, data["items"]) if c.id in authors
-                }
+                channels.update(authors)
+                channels.update(
+                    {c.id: c for c in map(Channel.model_validate, data["items"]) if c.id in authors}
+                )
             return {
                 "query": query,
                 "items": [present(h, videos.get(h.id.videoId), channels) for h in page.items],

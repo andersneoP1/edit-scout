@@ -85,7 +85,7 @@ def respond(request):
                 {
                     "id": identifier,
                     "snippet": snippet(i),
-                    "status": {"embeddable": i != 1},
+                    "status": {"embeddable": i != 1, "madeForKids": i == 3},
                     "contentDetails": {"duration": f"PT{12 + i}M35S"},
                     "statistics": {"viewCount": str(1450 + 521 * i)},
                 }
