@@ -6,6 +6,9 @@ from fastapi import APIRouter, Request
 from starlette.requests import ClientDisconnect
 
 from ..local.ollama import LocalError
+from .library import ALGORITHM, RecordId, ReportChange
+from .rating import Weights
+from .service import Start
 from .tools import available
 
 router = APIRouter(prefix="/api/local/media")
@@ -18,6 +21,8 @@ async def tools(request: Request):
     values = await asyncio.to_thread(available)
     return {
         **values,
+        "algorithm": ALGORITHM,
+        "weights": Weights(),
         "enabled": settings.enabled,
         "model": settings.model,
         "profile": settings.profile,
@@ -34,7 +39,8 @@ async def upload(request: Request):
         raise LocalError("Нужно указать корректные параметры файла.")
     try:
         item = await request.app.state.uploads.receive(request.stream(), name, int(size))
-        return item.public()
+        previous = await asyncio.to_thread(request.app.state.media.library.list, item.digest)
+        return {**item.public(), "previous": previous}
     except ClientDisconnect:
         raise LocalError("Передача файла прервана.") from None
 
@@ -47,4 +53,30 @@ async def release(request: Request, token: str):
             storage.remove(storage.get(token))
         except OSError:
             raise LocalError("Временный файл занят. Повторите удаление.") from None
+    return {"ok": True}
+
+
+@router.post("/uploads/{token}/jobs")
+async def analyze(request: Request, token: RecordId, start: Start):
+    return await request.app.state.media.submit(token, start)
+
+
+@router.get("/reports")
+async def history(request: Request):
+    return await asyncio.to_thread(request.app.state.media.library.list)
+
+
+@router.get("/reports/{key}")
+async def report(request: Request, key: RecordId):
+    return await asyncio.to_thread(request.app.state.media.library.read, key)
+
+
+@router.patch("/reports/{key}")
+async def update(request: Request, key: RecordId, change: ReportChange):
+    return await asyncio.to_thread(request.app.state.media.library.update, key, change)
+
+
+@router.delete("/reports/{key}")
+async def delete(request: Request, key: RecordId, revision: int):
+    await asyncio.to_thread(request.app.state.media.library.delete, key, revision)
     return {"ok": True}

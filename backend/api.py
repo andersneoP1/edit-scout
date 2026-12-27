@@ -35,6 +35,7 @@ from .local.routes import router as local_router
 from .local.service import InferenceService
 from .local.settings import LocalStore
 from .media.routes import router as media_router
+from .media.service import AnalysisService
 from .media.uploads import Uploads
 from .ports import ContentAnalyzer, ScoringService, SearchService, SocialProvider
 from .scoring import DemoAnalyzer, DemoScoring
@@ -120,6 +121,7 @@ def create_app(
         )
         app.state.uploads = Uploads(app.state.local.store)
         app.state.uploads.start()
+        app.state.media = AnalysisService(app.state.local, app.state.uploads)
         app.state.live = LiveStore(path)
         app.state.quota = QuotaManager(app.state.live)
         app.state.youtube = YouTubeApiClient(app.state.quota, transport)
