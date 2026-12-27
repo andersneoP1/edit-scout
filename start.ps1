@@ -15,5 +15,5 @@ if (-not $instance) {
     if ($port -ne $instance.port) { Write-Host "Port $port was busy. Using $($instance.port)." }
 }
 $url = "http://127.0.0.1:$($instance.port)/"
-Write-Host "EditScout v0.1.0 - $url"
+Write-Host "EditScout v0.1.1 - $url"
 if (-not $NoBrowser) { Start-Process -FilePath $url }
