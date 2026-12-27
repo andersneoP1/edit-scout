@@ -9,6 +9,27 @@
 *.pem
 *.key
 *.pid
+# Local media, models and generated analysis files
+*.mp4
+*.mov
+*.webm
+*.mkv
+*.avi
+*.srt
+*.vtt
+*.wav
+*.mp3
+*.flac
+*.m4a
+*.onnx
+*.bin
+*.safetensors
+*.pt
+*.gguf
+*.exe
+*.dll
+*.part
+*.zip
 # Python
 .venv/
 __pycache__/

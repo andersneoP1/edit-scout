@@ -1,4 +1,4 @@
-param([switch]$IfNeeded, [switch]$Dev)
+param([switch]$IfNeeded, [switch]$Dev, [switch]$Media, [switch]$Cuda, [switch]$Diagnostics)
 . (Join-Path $PSScriptRoot 'scripts\windows.ps1')
 Push-Location -LiteralPath $Root
 try {
@@ -41,7 +41,7 @@ try {
         }) -join ''
     } finally { $sha.Dispose() }
     $ready = (Test-Path -LiteralPath $stamp) -and ((Get-Content -LiteralPath $stamp -Raw).Trim() -eq $digest)
-    if ($IfNeeded -and $ready -and (Test-Path 'frontend\dist\index.html') -and (Test-Path 'frontend\node_modules\.bin\vite.cmd')) {
+    if ($IfNeeded -and -not ($Media -or $Cuda -or $Diagnostics -or $Dev) -and $ready -and (Test-Path 'frontend\dist\index.html') -and (Test-Path 'frontend\node_modules\.bin\vite.cmd')) {
         & $PythonExe -c 'import uvicorn,sqlalchemy,fastapi,httpx2,win32cred,tzdata,psutil' 2>$null
         if ($LASTEXITCODE -eq 0) { return }
     }
@@ -61,4 +61,19 @@ try {
     } finally { Pop-Location }
     Set-Content -LiteralPath $stamp -Value $digest -Encoding Ascii
     Write-Host 'EditScout setup complete.'
+    if ($Media -or $Cuda) {
+        & $PythonExe -m pip install --disable-pip-version-check --only-binary=:all: -r backend\requirements-media.txt
+        if ($LASTEXITCODE) { throw 'Optional media packages were not installed. Base application is available.' }
+        & $PythonExe -m scripts.install_media --ffmpeg --models base small
+        if ($LASTEXITCODE) { throw 'Check local media tools and models. Base application is available.' }
+    }
+    if ($Cuda) {
+        & $PythonExe -m pip install --disable-pip-version-check --only-binary=:all: --no-cache-dir --timeout 120 -r backend\requirements-cuda.txt
+        if ($LASTEXITCODE) { throw 'Optional NVIDIA runtime failed. CPU analysis remains available.' }
+    }
+    if ($Cuda -or $Media) {
+        & $PythonExe -m pip check
+        if ($LASTEXITCODE) { throw 'Check optional Python dependencies.' }
+    }
+    if ($Diagnostics) { & $PythonExe -m scripts.check_tools }
 } finally { Pop-Location }

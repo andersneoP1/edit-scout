@@ -56,6 +56,9 @@ async def main(count, context):
 
 
 if __name__ == "__main__":
+    from scripts import utf8_console
+
+    utf8_console()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--count", type=int, choices=range(1, 26), default=10)
     parser.add_argument("--context", type=int, choices=(2048, 4096, 6144), default=4096)
