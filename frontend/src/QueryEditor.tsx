@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { LoaderCircle, RefreshCw, Sparkles, Square, Trash2 } from 'lucide-react'
+import { useModelJob } from './useLocalJobs'
+import { stage } from './jobs'
 import { api } from './api'
 import { type Phrase } from './liveData'
 import { localError, seconds, type LocalSettings } from './localData'
@@ -19,6 +21,7 @@ import { IconButton, Select } from './ui'
 import './queries.css'
 
 function useSuggestions() {
+  const operation = useModelJob()
   const [criteria, set] = useState(initialCriteria)
   const [rows, preview] = useState<Row[]>([])
   const [pending, wait] = useState(false)
@@ -27,6 +30,7 @@ function useSuggestions() {
   const [issue, fail] = useState('')
   const review = reviewDraft(rows, excluded)
   return {
+    operation,
     criteria,
     set,
     rows,
@@ -49,15 +53,16 @@ export function useQueryDraft() {
   return { source, switchTo, ...(source === 'mixed' ? combined : generated) }
 }
 
-export function QueryPending({ fail }: { fail: (message: string) => void }) {
+export function QueryPending({ draft }: { draft: ReturnType<typeof useQueryDraft> }) {
+  const { operation, fail } = draft
   return (
     <div className="conn-actions">
       <span role="status">
-        <LoaderCircle className="spin" /> Подбираю фразы…
+        <LoaderCircle className="spin" /> {operation.job ? stage(operation.job) : 'Подбираю фразы…'}
       </span>
       <button
         className="btn"
-        onClick={() => void api('local/stop', 'POST').catch((error) => fail(localError(error)))}
+        onClick={() => void operation.cancel().catch((error) => fail(localError(error)))}
       >
         <Square />
         Отменить
@@ -140,7 +145,7 @@ export function QueryEditor({
           ? library.map((item) => item.text)
           : rows.map((row) => row.text.trim()).filter(Boolean)
       const exclude = words(c.exclude)
-      const response = await api<Preview>('local/queries', 'POST', {
+      const response = await draft.operation.run<Preview>('queries', {
         ...c,
         count,
         exclude,
@@ -271,6 +276,11 @@ export function QueryEditor({
             ? 'Библиотека · ' + library.length + ', ИИ · ' + (c.count - library.length) + '.'
             : ''}
         </p>
+        {draft.operation.job?.notices.map((note) => (
+          <p className="live-hint" key={note}>
+            {note}
+          </p>
+        ))}
         {accessError && <p className="issue">{accessError}</p>}
         {settings && !settings.enabled && (
           <p className="live-hint">

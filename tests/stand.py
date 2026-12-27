@@ -7,7 +7,7 @@ import httpx2 as http
 from fastapi.responses import HTMLResponse
 
 from backend.api import create_app
-from tests.ollama_stand import ollama_response
+from tests.ollama_stand import delayed_ollama
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "frontend" / "dist"
@@ -116,7 +116,7 @@ def build(*, local_models=False):
         environment={},
         vault=MemoryVault(),
         transport=http.MockTransport(respond),
-        ollama_transport=None if local_models else http.MockTransport(ollama_response),
+        ollama_transport=None if local_models else http.MockTransport(delayed_ollama),
     )
 
     @app.middleware("http")

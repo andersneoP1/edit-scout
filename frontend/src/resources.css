@@ -1,0 +1,87 @@
+.resource-panel {
+  border-top: 1px solid var(--border);
+  margin-top: 20px;
+  padding-top: 18px;
+  font-size: 13px;
+}
+.resource-panel h3,
+.local-queue li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.resource-panel h3 {
+  font-size: 15px;
+}
+.resource-panel h3 svg {
+  color: var(--violet);
+}
+.resource-panel fieldset {
+  margin: 16px 0;
+  min-width: 0;
+}
+.system-stats {
+  display: grid;
+  gap: 16px 12px;
+  grid-template-columns: minmax(65px, 0.65fr) minmax(0, 1.3fr) minmax(0, 0.9fr) minmax(0, 1.5fr);
+  padding: 14px 16px;
+  background: var(--raised);
+  border-radius: 10px;
+}
+.system-stats dt,
+.local-queue small {
+  color: var(--sub);
+  font-size: 12px;
+}
+.system-stats dd {
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.local-queue {
+  margin-top: 16px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.local-queue h4 {
+  font-weight: 550;
+  font-size: 14px;
+}
+.local-queue li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.local-queue li .grow {
+  min-width: 120px;
+  flex: 1;
+}
+.local-queue strong {
+  font-weight: 500;
+}
+.local-queue small {
+  display: block;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.local-queue details {
+  margin-top: 12px;
+}
+.local-queue summary {
+  color: var(--violet);
+  cursor: pointer;
+}
+@media (max-width: 1050px) {
+  .system-stats {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr);
+  }
+}
+@media (max-width: 600px) {
+  .resource-panel .topic-picks .btn,
+  .local-queue .btn {
+    min-height: 40px;
+  }
+  .system-stats {
+    padding: 12px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  }
+}

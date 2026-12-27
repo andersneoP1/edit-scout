@@ -1,4 +1,6 @@
+export type Profile = 'eco' | 'balanced' | 'maximum'
 export type LocalSettings = {
+  profile: Profile
   enabled: boolean
   model: string
   context: 2048 | 4096 | 6144

@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Cpu, Image, LoaderCircle, MessageSquareText, RefreshCw, Square } from 'lucide-react'
+import { ResourcePanel } from './Resources'
+import { useModelJob } from './useLocalJobs'
+import { stage } from './jobs'
 import { api } from './api'
 import { Select } from './ui'
 import {
@@ -22,6 +25,7 @@ const capabilities: Record<string, string> = {
 type Pending = 'settings' | 'check' | 'text' | 'image'
 
 export default function LocalPanel() {
+  const operation = useModelJob()
   const [settings, set] = useState<LocalSettings>()
   const [status, report] = useState<LocalStatus>()
   const [pending, wait] = useState<Pending>()
@@ -68,14 +72,14 @@ export default function LocalPanel() {
     try {
       if (kind !== 'check') {
         show(undefined)
-        const answer = await api<ControlResult>('local/test/' + kind, 'POST')
+        const answer = await operation.run<ControlResult>(kind)
         show(answer)
         measure(answer.duration_ms)
       }
       await check()
       if (kind === 'check') measure(performance.now() - start)
     } catch (error) {
-      report(undefined)
+      if (kind === 'check') report(undefined)
       fail(localError(error))
       measure(performance.now() - start)
     } finally {
@@ -98,7 +102,7 @@ export default function LocalPanel() {
           {pending ? (
             <>
               <LoaderCircle className="spin" />
-              {loading ? 'Модель отвечает…' : 'Проверка…'}
+              {loading ? (operation.job ? stage(operation.job) : 'Ожидает…') : 'Проверка…'}
             </>
           ) : !settings ? (
             'Нет данных'
@@ -255,13 +259,16 @@ export default function LocalPanel() {
             {loading && (
               <button
                 className="btn danger"
-                onClick={() => api('local/stop', 'POST').catch((e) => fail(localError(e)))}
+                onClick={() => operation.cancel().catch((e) => fail(localError(e)))}
               >
                 <Square />
                 Отменить запрос
               </button>
             )}
           </div>
+          {operation.job?.notices.map((note) => (
+            <p key={note}>{note}</p>
+          ))}
           {result && (
             <div className="local-result" role="status">
               {'advice' in result.output ? (
@@ -289,6 +296,7 @@ export default function LocalPanel() {
           )}
         </>
       )}
+      {settings && <ResourcePanel settings={settings} disabled={!!pending} configure={configure} />}
     </section>
   )
 }

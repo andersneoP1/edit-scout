@@ -1,5 +1,6 @@
 """Заменяет локальный HTTP-сервер модели только в тестах."""
 
+import asyncio
 import json
 
 import httpx2 as http
@@ -76,3 +77,10 @@ def ollama_response(request):
     else:
         raise AssertionError("Неожиданный маршрут")
     return http.Response(200, json=data)
+
+
+async def delayed_ollama(request):
+    """Даём браузеру время отправить отмену реальному обработчику очереди на стенде."""
+    if request.url.path == "/api/chat":
+        await asyncio.sleep(1.2)
+    return ollama_response(request)

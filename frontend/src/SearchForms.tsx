@@ -443,7 +443,7 @@ function Bundle({
       </div>
       <div className="foot">
         {draft.pending ? (
-          <QueryPending fail={draft.fail} />
+          <QueryPending draft={draft} />
         ) : (
           <>
             <small className="live-hint grow">
