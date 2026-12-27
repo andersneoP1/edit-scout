@@ -13,8 +13,6 @@ import {
   SlidersHorizontal,
   Tag,
   Video,
-  Check,
-  Plus,
   Download,
   Database,
   RotateCcw,
@@ -24,11 +22,12 @@ import '@fontsource-variable/inter'
 import './style.css'
 import { api, download, search } from './api'
 import type { Filters, Workspace, State, Page, Person, Progress } from './types'
-import { number, ranked, stages, validate } from './format'
-import { IconButton, Modal, Select, Toast, Score, type Update, type Notice } from './ui'
-import { Avatar, NetworkIcon } from './Portrait'
+import { ranked, stages, validate } from './format'
+import { IconButton, Modal, Select, Toast, type Update, type Notice } from './ui'
+import { NetworkIcon } from './Portrait'
 import { Advanced, Followers, Presets, options } from './Filters'
-import { Favorite, Results } from './Results'
+import { Profile } from './Profile'
+import { Results } from './Results'
 
 const pages = {
   search: 'Поиск',
@@ -420,31 +419,13 @@ function Desk({ initial }: { initial: Workspace }) {
         </div>
       </main>
       {p && (
-        <Modal title="Профиль автора" close={() => inspect(undefined)} side>
-          <div className="flex items-center gap-3">
-            <Avatar c={p.creator} />
-            <div className="grow">
-              <h2>{p.creator.name}</h2>@{p.creator.username}
-            </div>
-            <Score person={p} />
-          </div>
-          <p>{p.creator.bio}</p>
-          <p>
-            {number(p.creator.followers)} подписчиков · {p.creator.topic}
-          </p>
-          <p>{p.match.reason}</p>
-          <div className="foot">
-            <Favorite p={p} update={update} />
-            <button
-              className="btn primary"
-              disabled={p.state.saved}
-              onClick={() => update([p.creator.id], { saved: true }, 'Автор добавлен в базу')}
-            >
-              {p.state.saved ? <Check /> : <Plus />}
-              {p.state.saved ? 'В базе' : 'Добавить в базу'}
-            </button>
-          </div>
-        </Modal>
+        <Profile
+          p={p}
+          weights={data.settings.weights}
+          statuses={data.choices.status}
+          update={update}
+          close={() => inspect(undefined)}
+        />
       )}
       {progress && (
         <Modal title="Демонстрационный поиск" close={() => controller.current?.abort()}>

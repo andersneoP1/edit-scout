@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useId, useRef, type ReactNode } from 'react'
 import { X, ChevronDown, CircleCheck, TriangleAlert } from 'lucide-react'
 import { motion } from 'motion/react'
 import type { Person, State } from './types'
@@ -48,7 +48,7 @@ export function Modal({
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const label = useId()
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current!
     dialog.showModal()
     return () => dialog.close()
@@ -59,6 +59,7 @@ export function Modal({
       aria-labelledby={label}
       className={side ? 'sheet' : ''}
       onCancel={(e) => {
+        e.stopPropagation()
         e.preventDefault()
         close()
       }}
