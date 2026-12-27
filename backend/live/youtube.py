@@ -20,7 +20,7 @@ def error_status(status: int, error: dict) -> str:
     reasons = {
         str(e.get("reason", "")).lower()
         for group in ("details", "errors")
-        for e in (error.get(group) or [])
+        for e in (error[group] if isinstance(error.get(group), list) else [])
         if isinstance(e, dict)
     }
     if (
