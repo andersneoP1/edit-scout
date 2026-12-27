@@ -175,3 +175,67 @@ def test_cancel_waiting_and_active_cleans_only_own_files(media, workdir, monkeyp
         monkeypatch.setattr(service, "scan", scan)
         assert analyze(c, duplicate)["summary"]["status"] == "completed"
         assert not list(folder.iterdir())
+
+
+def test_compare_distinct_content_and_preserve_group_note_after_deletion(
+    media, workdir, monkeypatch
+):
+    path = workdir / "selection.sqlite3"
+
+    async def varied_sound(*args):
+        data = await sound(*args)
+        if args[0].stat().st_size != len(MOVIE):
+            data.lufs = -32
+        return data
+
+    monkeypatch.setattr(service, "measure", varied_sound)
+    with client(path) as c:
+        c.put("settings", json={"enabled": True})
+        first = analyze(c, upload(c), depth="full")["summary"]["id"]
+        other = analyze(c, upload(c, MOVIE + b"2"), depth="full")["summary"]["id"]
+        again = analyze(c, upload(c), repeat=True, depth="full")["summary"]["id"]
+        assert c.post("media/compare", json={"report_ids": [first]}).status_code == 422
+        assert c.post("media/compare", json={"report_ids": [first, first]}).status_code == 422
+        duplicate = c.post("media/compare", json={"report_ids": [first, again]}).json()
+        assert duplicate["unique_files"] == 1 and duplicate["loudness_range"] is None
+        assert not duplicate["strengths"] and not duplicate["issues"]
+        spec = {"report_ids": [first, other, again]}
+        result = c.post("media/compare", json=spec).json()
+        assert result["unique_files"] == 2 and result["loudness_range"] == 12
+        assert "2 из 2" in result["style"] and result["strengths"]
+        assert result["rows"][2]["counted"] is False
+        assert result["rows"][0]["scores"]["captions"] is None
+        group = c.post(
+            "media/collections", json={**spec, "name": "Кофейни", "note": "Проверить титры"}
+        ).json()
+        route = "media/collections/" + group["id"]
+        update = {**spec, "name": "Кафе", "note": "Громкость", "revision": 1}
+        assert c.put(route, json=update).is_success and c.put(route, json=update).status_code == 409
+    with client(path) as c:
+        assert c.delete(f"media/reports/{first}?revision=1").is_success
+        group = c.get("media/collections").json()[0]
+        assert group["name"] == "Кафе" and group["note"] == "Громкость"
+        assert group["revision"] == 3 and group["report_ids"] == [other, again]
+        assert c.delete(route + "?revision=2").status_code == 409
+        assert c.delete(route + "?revision=3").is_success
+        assert c.get("media/collections").json() == [] and len(c.get("media/reports").json()) == 2
+
+
+def test_comparison_repeats_recommendations_only_when_supported(media, workdir, monkeypatch):
+    from backend.media.audio import Jump
+
+    async def missing_lufs(*args):
+        data = await sound(*args)
+        data.lufs = None if args[0].stat().st_size == len(MOVIE) else -21
+        data.jumps = [Jump(time=5, from_db=-20, to_db=-10)]
+        return data
+
+    monkeypatch.setattr(service, "measure", missing_lufs)
+    with client(workdir / "repeats.sqlite3") as c:
+        keys = [analyze(c, upload(c, body))["summary"]["id"] for body in (MOVIE, MOVIE + b"2")]
+        comparison = c.post("media/compare", json={"report_ids": keys}).json()
+        assert comparison["loudness_range"] is None
+        assert comparison["rows"][0]["lufs"] is None and comparison["rows"][1]["lufs"] == -21
+        issue = next(row for row in comparison["issues"] if row["name"] == "Перепад уровня")
+        assert issue["references"] == dict.fromkeys(keys, 5) and issue["recommendation"]
+        assert all(row["layout"] is None and not row["frames"] for row in comparison["rows"])

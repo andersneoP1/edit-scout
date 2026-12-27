@@ -6,6 +6,7 @@ from pydantic import Field, ValidationError
 
 from ..domain import Model
 from ..local.ollama import LocalError
+from ..local.queue import now
 from ..local.settings import LocalStore
 from .assessment import Assessment
 from .audio import Audio
@@ -177,6 +178,12 @@ class Library:
             ensure_revision(self._header(db, key), revision)
             db.delete("media_report", key)
             db.delete("media_index", key)
+            for group_id, group in db.all("media_groups").items():
+                if key in group["report_ids"]:
+                    group["report_ids"].remove(key)
+                    group["revision"] += 1
+                    group["updated"] = now()
+                    db.put("media_groups", group_id, group)
             job = db.get("jobs", key)
             if job and job.get("report_id") == key:
                 job["report_id"] = None

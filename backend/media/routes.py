@@ -6,6 +6,7 @@ from fastapi import APIRouter, Request
 from starlette.requests import ClientDisconnect
 
 from ..local.ollama import LocalError
+from .comparison import Collections, Create, Edit, Selection, compare
 from .library import ALGORITHM, RecordId, ReportChange
 from .rating import Weights
 from .service import Start
@@ -80,3 +81,29 @@ async def update(request: Request, key: RecordId, change: ReportChange):
 async def delete(request: Request, key: RecordId, revision: int):
     await asyncio.to_thread(request.app.state.media.library.delete, key, revision)
     return {"ok": True}
+
+
+@router.get("/collections")
+async def groups(request: Request):
+    return await asyncio.to_thread(Collections(request.app.state.media.library).list)
+
+
+@router.post("/collections", status_code=201)
+async def create_group(request: Request, body: Create):
+    return await asyncio.to_thread(Collections(request.app.state.media.library).save, body)
+
+
+@router.put("/collections/{key}")
+async def edit_group(request: Request, key: RecordId, body: Edit):
+    return await asyncio.to_thread(Collections(request.app.state.media.library).save, body, key)
+
+
+@router.delete("/collections/{key}")
+async def delete_group(request: Request, key: RecordId, revision: int):
+    await asyncio.to_thread(Collections(request.app.state.media.library).delete, key, revision)
+    return {"ok": True}
+
+
+@router.post("/compare")
+async def comparison(request: Request, body: Selection):
+    return await asyncio.to_thread(compare, request.app.state.media.library, body)
