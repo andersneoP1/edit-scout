@@ -30,6 +30,10 @@ from .live.scheduler import SearchScheduler
 from .live.search import YouTubeSearchService
 from .live.store import LiveStore
 from .live.youtube import YouTubeApiClient
+from .local.ollama import LocalError, OllamaProvider
+from .local.routes import InferenceService
+from .local.routes import router as local_router
+from .local.settings import LocalStore
 from .ports import ContentAnalyzer, ScoringService, SearchService, SocialProvider
 from .scoring import DemoAnalyzer, DemoScoring
 from .search import DemoSearch, evaluate
@@ -100,6 +104,7 @@ def create_app(
     services: Dependencies | None = None,
     *,
     transport=None,
+    ollama_transport=None,
     vault=None,
     environment=None,
 ):
@@ -108,6 +113,7 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.engine = initialize(path, services.provider)
+        app.state.local = InferenceService(OllamaProvider(ollama_transport), LocalStore(path))
         app.state.live = LiveStore(path)
         app.state.quota = QuotaManager(app.state.live)
         app.state.youtube = YouTubeApiClient(app.state.quota, transport)
@@ -129,6 +135,7 @@ def create_app(
         finally:
             await app.state.scheduler.close()
             await app.state.jobs.stop()
+            await app.state.local.close()
             await app.state.youtube.close()
             app.state.live.close()
             app.state.engine.dispose()
@@ -144,6 +151,10 @@ def create_app(
     @app.exception_handler(LiveError)
     async def live_failure(request: Request, exc: LiveError):
         return JSONResponse({"detail": exc.code}, 409)
+
+    @app.exception_handler(LocalError)
+    async def local_failure(request: Request, exc: LocalError):
+        return JSONResponse({"detail": str(exc)}, 409)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request: Request, exc: RequestValidationError):
@@ -174,6 +185,8 @@ def create_app(
             return JSONResponse({"detail": "Недопустимый источник запроса"}, 403)
         if request.method not in {"GET", "HEAD"}:
             mode = "live" if request.url.path.startswith("/api/live/") else "demo"
+            if request.url.path.startswith("/api/local/"):
+                mode = "local"
             if request.headers.get("x-editscout") != mode:
                 return JSONResponse({"detail": "Запрос отклонён"}, 403)
         response = await call_next(request)
@@ -388,6 +401,7 @@ def create_app(
         return StreamingResponse(stream(), media_type="application/x-ndjson")
 
     app.include_router(live_router)
+    app.include_router(local_router)
     if dist is not None and dist.is_dir():
         app.mount("/", StaticFiles(directory=dist, html=True))
     return app
