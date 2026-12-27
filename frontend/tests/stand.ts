@@ -47,6 +47,22 @@ export async function offline(page: Page) {
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url())
     if (url.origin === 'http://127.0.0.1:18867') return route.continue()
+    if (
+      url.origin === 'http://player.localhost:18867' &&
+      ['/yt-player.html', '/yt-player.js'].includes(url.pathname)
+    )
+      return route.continue()
+    if (url.href === 'https://www.youtube.com/iframe_api')
+      return route.fulfill({
+        contentType: 'application/javascript',
+        body: `window.YT={Player:class {
+        constructor(_, {events}) {
+          let state=0
+          const set = data => {state=data;events.onStateChange({data})}
+          events.onReady({target:{playVideo:()=>set(1),pauseVideo:()=>set(2),getPlayerState:()=>state}})
+        }
+      }};window.onYouTubeIframeAPIReady()`,
+      })
     if (url.host === 'stand.ytimg.com')
       return route.fulfill({
         contentType: 'image/svg+xml',

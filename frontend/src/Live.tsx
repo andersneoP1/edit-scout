@@ -17,6 +17,8 @@ import { Sidebar, pages, route } from './Sidebar'
 import { Modal, Toast, type Notice } from './ui'
 import { SearchForms, ordering, lengths } from './SearchForms'
 import { Cards, Profile, Notes } from './YouTubeResults'
+import { QuickLaunch } from './QuickReview'
+import { clearPosition, position } from './reviewKeys'
 import type { Desk, Spec, Mutate, Video, Entry, Group, Phrase } from './liveData'
 import './live.css'
 
@@ -145,7 +147,10 @@ export function Live({ switchMode }: { switchMode: () => void }) {
   const [issue, error] = useState(false)
   const [notice, tell] = useState<Notice>()
   const [modal, open] = useState('')
-  const [selection, select] = useState('')
+  const [selection, select] = useState(() => {
+    const saved = position()
+    return saved?.open && saved.scope.startsWith('search/') ? saved.scope.slice(7) : ''
+  })
   const [items, results] = useState<{ key: string; groups: Group[] }>()
   const [profile, focus] = useState<Focus>()
   const [notes, tab] = useState(false)
@@ -388,6 +393,14 @@ export function Live({ switchMode }: { switchMode: () => void }) {
                     <section className="live-results">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <Summary entry={current} />
+                        {groups.some((group) => group.items.length > 0) && (
+                          <QuickLaunch
+                            key={current.id}
+                            scope={'search/' + current.id}
+                            items={groups.flatMap((g) => g.items)}
+                            {...{ data, mutate }}
+                          />
+                        )}
                         <a href="#history" className="link">
                           Все задания <ArrowRight />
                         </a>
@@ -463,11 +476,14 @@ export function Live({ switchMode }: { switchMode: () => void }) {
                         Личные проверки остаются в «Моих заметках».
                       </p>
                       {stored.length ? (
-                        <Cards
-                          items={stored}
-                          {...{ data, mutate }}
-                          open={(idx) => inspect(stored, idx)}
-                        />
+                        <>
+                          <QuickLaunch key={page} scope={page} items={stored} {...{ data, mutate }} />
+                          <Cards
+                            items={stored}
+                            {...{ data, mutate }}
+                            open={(idx) => inspect(stored, idx)}
+                          />
+                        </>
                       ) : (
                         <div className="empty">
                           <BookmarkEmpty />
@@ -505,6 +521,7 @@ export function Live({ switchMode }: { switchMode: () => void }) {
               className="btn destructive"
               onClick={async () => {
                 if (await mutate('data', 'DELETE', undefined, 'Данные очищены')) {
+                  clearPosition()
                   close()
                   select('')
                   results(undefined)

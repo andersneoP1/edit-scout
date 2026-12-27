@@ -15,7 +15,7 @@ import { canEmbed, duration, type Video, type Desk, type Mutate, type Observatio
 import { when } from './Connection'
 const format = (n: string | null) => (n === null ? '—' : BigInt(n).toLocaleString('ru-RU'))
 const link = (item: Video) => 'https://www.youtube.com/watch?v=' + item.video
-function Channel({ item: v }: { item: Video }) {
+export function Channel({ item: v }: { item: Video }) {
   return (
     <div className="identity">
       <span className="avatar">
@@ -41,7 +41,7 @@ function Channel({ item: v }: { item: Video }) {
     </div>
   )
 }
-function Details({ item: v }: { item: Video }) {
+export function Details({ item: v }: { item: Video }) {
   return (
     <>
       <a className="yt-title" target="_blank" rel="noopener" href={link(v)}>

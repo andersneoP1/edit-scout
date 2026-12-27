@@ -24,3 +24,12 @@ def test_separate_workspaces():
         assert client.app.state.live.get("reviews", "check")["note"] == "Личная запись"
     path.unlink()
     store.path.unlink()
+
+
+def test_player_origin_serves_only_the_bridge(workdir):
+    with TestClient(create_app(workdir / "app.db"), base_url="http://player.localhost") as client:
+        assert client.get("/api/live/workspace").status_code == 403
+        assert client.get("/").status_code == 403
+        response = client.get("/yt-player.html", headers={"Sec-Fetch-Site": "cross-site"})
+        assert "default-src 'none'" in response.headers["Content-Security-Policy"]
+        assert client.post("/yt-player.js").status_code == 403

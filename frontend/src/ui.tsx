@@ -40,11 +40,13 @@ export function Modal({
   children,
   close,
   side = false,
+  className = '',
 }: {
   title: string
   children: ReactNode
   close: () => void
   side?: boolean
+  className?: string
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const label = useId()
@@ -57,7 +59,7 @@ export function Modal({
     <dialog
       ref={ref}
       aria-labelledby={label}
-      className={side ? 'sheet' : ''}
+      className={side ? 'sheet' : className}
       onCancel={(e) => {
         e.stopPropagation()
         e.preventDefault()

@@ -137,7 +137,8 @@ def create_app(
         title="EditScout", version=VERSION, lifespan=lifespan, docs_url=None, redoc_url=None
     )
     app.add_middleware(
-        TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"]
+        TrustedHostMiddleware,
+        allowed_hosts=["127.0.0.1", "localhost", "testserver", "player.localhost"],
     )
 
     @app.exception_handler(LiveError)
@@ -150,6 +151,23 @@ def create_app(
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
+        # Сторонняя библиотека IFrame API работает на отдельном origin без доступа к API.
+        if request.url.hostname == "player.localhost":
+            if request.method != "GET" or request.url.path not in {
+                "/yt-player.html",
+                "/yt-player.js",
+            }:
+                return Response(status_code=403)
+            response = await call_next(request)
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'none'; base-uri 'none'; form-action 'none'; "
+                "frame-ancestors http://127.0.0.1:* http://localhost:*; "
+                "script-src 'self' https://www.youtube.com; style-src 'unsafe-inline'; "
+                "frame-src https://www.youtube-nocookie.com https://www.youtube.com"
+            )
+            response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            return response
         origin = request.headers.get("origin")
         expected = f"{request.url.scheme}://{request.headers.get('host', '')}"
         if origin and origin != expected or request.headers.get("sec-fetch-site") == "cross-site":
@@ -165,7 +183,7 @@ def create_app(
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; "
             "img-src 'self' https://*.ytimg.com https://*.ggpht.com https://*.googleusercontent.com; "
-            "style-src 'self' 'unsafe-inline'; frame-src https://www.youtube.com https://www.youtube-nocookie.com; connect-src 'self'"
+            "style-src 'self' 'unsafe-inline'; frame-src https://www.youtube.com https://www.youtube-nocookie.com http://player.localhost:*; connect-src 'self'"
         )
         if request.url.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"

@@ -53,6 +53,7 @@ export const messages: Record<string, string> = {
   cancelled: 'Остановлено',
   interrupted: 'Прервано перезапуском',
   busy: 'Уже идёт поиск',
+  changed: 'Решение уже изменилось. Сверьте запись перед повтором.',
   expired: 'Срок хранения данных истёк',
   not_found: 'Запись не найдена',
 }
