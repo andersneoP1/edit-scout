@@ -20,6 +20,10 @@ class LocalError(Exception):
     """Через API выпускаются только фиксированные тексты, не исключения сторонних библиотек."""
 
 
+class InferenceCancelled(LocalError):
+    """Явная отмена не должна приводить к запуску резервного поиска."""
+
+
 class Structured(BaseModel):
     model_config = ConfigDict(
         extra="forbid", strict=True, str_strip_whitespace=True, allow_inf_nan=False

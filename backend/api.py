@@ -127,7 +127,9 @@ def create_app(
             app.state.quota,
             YouTubeProvider(app.state.youtube),
         )
-        app.state.scheduler = SearchScheduler(app.state.jobs, app.state.library)
+        app.state.scheduler = SearchScheduler(
+            app.state.jobs, app.state.library, local=app.state.local
+        )
         app.state.scheduler.start()
         app.state.searching = False
         try:

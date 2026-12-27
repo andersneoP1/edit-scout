@@ -6,7 +6,8 @@ from typing import Literal
 from fastapi import APIRouter, Request, Response
 
 from .diagnostics import diagnose, test_image
-from .ollama import LLMProvider, LocalError
+from .ollama import InferenceCancelled, LLMProvider, LocalError
+from .queries import QueryRequest, Suggestions, generate_queries
 from .settings import AISettings, LocalStore
 
 router = APIRouter(prefix="/api/local")
@@ -28,7 +29,7 @@ class InferenceService:
         try:
             return await task
         except asyncio.CancelledError:
-            raise LocalError("Запрос отменён.") from None
+            raise InferenceCancelled("Запрос отменён.") from None
         finally:
             self.task = None
 
@@ -74,6 +75,11 @@ async def image():
 @router.post("/test/{kind}")
 async def test_model(request: Request, kind: Literal["text", "image"]):
     return await request.app.state.local.run(diagnose, kind)
+
+
+@router.post("/queries")
+async def query_preview(request: Request, spec: QueryRequest) -> Suggestions:
+    return await request.app.state.local.run(generate_queries, spec)
 
 
 @router.post("/stop")

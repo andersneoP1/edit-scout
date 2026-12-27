@@ -44,6 +44,29 @@ def ollama_response(request):
             if "images" in body["messages"][-1]
             else {"advice": "Стенд проверяет только форму ответа."}
         )
+        if body["format"]["title"] == "Sheet":
+            prompt = body["messages"][-1]["content"]
+            variants = [
+                "Как я открыл студию дизайна",
+                "Первый заказ домашней пекарни",
+                "Почему я отказался от аренды офиса",
+                "Выбираем место для мастерской",
+                "Где искать первых клиентов",
+                "Что нужно знать при найме команды",
+                "Как превратить хобби в профессию",
+            ]
+            output = {
+                "items": [
+                    {
+                        "text": text,
+                        "topic": "Предпринимательство",
+                        "intent": "Личный опыт",
+                        "reason": "Найти рассказ о старте своего дела",
+                    }
+                    for text in variants
+                    if text not in prompt
+                ]
+            }
         data = {
             "done": True,
             "message": {"content": json.dumps(output)},
