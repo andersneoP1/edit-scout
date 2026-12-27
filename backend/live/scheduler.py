@@ -29,7 +29,11 @@ class Schedule(Model):
 
     @model_validator(mode="after")
     def validate_schedule(self) -> Self:
-        if not self.topics or self.count > self.limit or len(set(self.days)) != len(self.days):
+        if (
+            (self.enabled and not self.topics)
+            or self.count > self.limit
+            or len(set(self.days)) != len(self.days)
+        ):
             raise ValueError("Проверьте параметры расписания")
         return self
 

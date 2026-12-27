@@ -2,9 +2,33 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
+import httpx2 as http
+
 from backend.live.scheduler import Schedule, allowed, next_window
+from tests.stand import respond
 
 from .test_jobs import finished, instance
+
+
+def test_retries_cannot_overrun_cycle():
+    def handler(request):
+        if request.url.path.endswith("/search"):
+            return http.Response(503, json={})
+        return respond(request)
+
+    path = Path(".runtime/tests") / f"{uuid4()}.sqlite"
+    with instance(path, handler) as c:
+        state = c.app.state
+        state.youtube.backoff = 0
+        timer = state.scheduler
+        now = datetime(2026, 3, 1, 15, 0, tzinfo=UTC)
+        state.quota.now = timer.now = lambda: now
+        plan = dict(timer.read()["plan"], enabled=True, count=2)
+        assert c.put("schedule", json=plan).is_success
+        now += timedelta(hours=1)
+        c.portal.call(timer.tick)
+        entry = finished(c)["history"][0]
+        assert entry["error"] == "cycle" and entry["spent"] == {"search": 2, "other": 0}
 
 
 def test_overnight():

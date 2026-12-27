@@ -101,7 +101,9 @@ class YouTubeSearchService:
                 "DELETE FROM records WHERE kind='history' AND rowid NOT IN (SELECT rowid FROM records WHERE kind='history' ORDER BY rowid DESC LIMIT 200)"
             )
         self.active = job
-        self.cost = Cost(job=job["id"])
+        self.cost = Cost(
+            job=job["id"], cycle_limit=len(spec.queries) if spec.mode == "auto" else None
+        )
         self.task = asyncio.create_task(self._run(job, spec, token, auto_limit))
         return job["id"]
 
@@ -112,6 +114,7 @@ class YouTubeSearchService:
                 page = await self.provider.page(
                     query, spec.options, self.credentials.key(), spec.mode, self.cost, limit, token
                 )
+                self.credentials.last_check = "connected"
                 with self.store.transaction() as db:
                     job["spent"] = self.cost.snapshot()
                     cache(db, job, page)
