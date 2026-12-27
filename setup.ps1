@@ -42,7 +42,7 @@ try {
     } finally { $sha.Dispose() }
     $ready = (Test-Path -LiteralPath $stamp) -and ((Get-Content -LiteralPath $stamp -Raw).Trim() -eq $digest)
     if ($IfNeeded -and $ready -and (Test-Path 'frontend\dist\index.html') -and (Test-Path 'frontend\node_modules\.bin\vite.cmd')) {
-        & $PythonExe -c 'import uvicorn,sqlalchemy,fastapi' 2>$null
+        & $PythonExe -c 'import uvicorn,sqlalchemy,fastapi,httpx2,win32cred,tzdata' 2>$null
         if ($LASTEXITCODE -eq 0) { return }
     }
     $requirements = if ($Dev) { 'backend\requirements-dev.txt' } else { 'backend\requirements.txt' }
