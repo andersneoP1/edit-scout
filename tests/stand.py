@@ -30,7 +30,82 @@ def respond(request):
         return http.Response(400, json={"error": {"details": [{"reason": "API_KEY_INVALID"}]}})
     if request.url.path.endswith("/i18nLanguages"):
         return http.Response(200, json={"items": [{"id": "ru"}]})
-    return http.Response(400, json={})
+    method = request.url.path.rsplit("/", 1)[-1]
+    params = request.url.params
+    examples = [
+        (
+            "Открываем кофейню во дворе. Первые полгода",
+            "Дело по соседству",
+            "Как мы выбрали помещение, спланировали первые закупки и нашли постоянных гостей.",
+        ),
+        (
+            "Разговор с обжарщиком о выборе зерна",
+            "Городские истории",
+            "Интервью о работе маленького цеха и привычках гостей.",
+        ),
+        (
+            "Мой первый бизнес. Ошибки при запуске",
+            "Среда практиков",
+            "Что я поменяла бы в работе команды, если бы начинала сегодня.",
+        ),
+        (
+            "От эскиза до первой чашки кофе",
+            "Мастерская идей",
+            "Разбираем проект и планировку небольшой кофейни.",
+        ),
+    ]
+
+    def snippet(i):
+        title, name, desc = examples[i]
+        return {
+            "title": title,
+            "channelId": f"channel{i}",
+            "channelTitle": name,
+            "description": desc,
+            "publishedAt": f"2026-04-0{i + 1}T12:00:00Z",
+            "thumbnails": {"medium": {"url": f"https://stand.ytimg.com/cover{i}"}},
+        }
+
+    if method == "search":
+        indices = [3] if params.get("pageToken") else [0, 1, 2]
+        data = {
+            "items": [
+                {"snippet": snippet(i), "id": {"videoId": f"standclip0{i}"}}
+                for i in indices[: int(params["maxResults"])]
+            ]
+        }
+        if len(indices) > 1:
+            data["nextPageToken"] = "next"
+        return http.Response(200, json=data)
+    items = []
+    for identifier in params["id"].split(","):
+        i = int(identifier[-1])
+        if method == "videos":
+            items.append(
+                {
+                    "id": identifier,
+                    "snippet": snippet(i),
+                    "status": {"embeddable": i != 1},
+                    "contentDetails": {"duration": f"PT{12 + i}M35S"},
+                    "statistics": {"viewCount": str(1450 + 521 * i)},
+                }
+            )
+        elif method == "channels":
+            items.append(
+                {
+                    "id": identifier,
+                    "snippet": {
+                        "title": examples[i][1],
+                        "customUrl": f"@stand{i}",
+                        "thumbnails": {"default": {"url": f"https://stand.ytimg.com/portrait{i}"}},
+                    },
+                    "statistics": {
+                        "hiddenSubscriberCount": i == 1,
+                        "subscriberCount": str(5820 + i * 310),
+                    },
+                }
+            )
+    return http.Response(200, json={"items": items})
 
 
 def build():

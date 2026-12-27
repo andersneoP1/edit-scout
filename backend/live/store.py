@@ -53,6 +53,7 @@ class LiveStore:
     @contextmanager
     def transaction(self):
         with self.engine.connect() as connection:
+            connection.exec_driver_sql("PRAGMA secure_delete=ON")
             connection.exec_driver_sql("BEGIN IMMEDIATE")
             connection.exec_driver_sql(
                 "DELETE FROM records WHERE expires IS NOT NULL AND expires<=?", (time.time(),)

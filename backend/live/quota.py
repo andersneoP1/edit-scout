@@ -68,7 +68,7 @@ class QuotaManager:
         with self.store.transaction() as db:
             return self._snapshot(db)
 
-    def consume(self, method: str, mode: Mode, auto_limit: int = 45):
+    def consume(self, method: str, mode: Mode, auto_limit: int = 45, job: str | None = None):
         # BEGIN IMMEDIATE guards the last slot even for simultaneous callers.
         with self.store.transaction() as db:
             s = self._snapshot(db)
@@ -82,6 +82,11 @@ class QuotaManager:
                     raise LiveError("quota")
                 used["other"] += 1
             db.put("quota", s["day"], used)
+            if job:
+                entry = db.get("history", job)
+                if entry:
+                    entry["spent"]["search" if method == "search" else "other"] += 1
+                    db.put("history", job, entry)
 
     def block(self, method: str):
         with self.store.transaction() as db:

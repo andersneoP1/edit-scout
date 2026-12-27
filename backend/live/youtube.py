@@ -14,6 +14,10 @@ Method = Literal["search", "channels", "videos", "i18nLanguages"]
 class Cost:
     search: int = 0
     other: int = 0
+    job: str | None = None
+
+    def snapshot(self):
+        return {"search": self.search, "other": self.other}
 
 
 def error_status(status: int, error: dict) -> str:
@@ -79,7 +83,7 @@ class YouTubeApiClient:
         if method not in ("search", "videos", "channels", "i18nLanguages"):
             raise LiveError("parameters")
         for attempt in range(3):
-            self.quota.consume(method, mode, auto_limit)
+            self.quota.consume(method, mode, auto_limit, cost.job if cost else None)
             if cost is not None:
                 if method == "search":
                     cost.search += 1

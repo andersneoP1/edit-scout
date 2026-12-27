@@ -22,8 +22,11 @@ from . import VERSION
 from .domain import Filters, Format, Language, Model, Quality, Settings, State, Status, Topic
 from .fixtures.provider import DemoProvider
 from .live.credentials import CredentialStore
-from .live.quota import QuotaManager
+from .live.library import QueryLibrary
+from .live.provider import YouTubeProvider
+from .live.quota import LiveError, QuotaManager
 from .live.routes import router as live_router
+from .live.search import YouTubeSearchService
 from .live.store import LiveStore
 from .live.youtube import YouTubeApiClient
 from .ports import ContentAnalyzer, ScoringService, SearchService, SocialProvider
@@ -110,10 +113,18 @@ def create_app(
         app.state.credentials = CredentialStore(
             app.state.live, app.state.youtube, vault, environment
         )
+        app.state.library = QueryLibrary()
+        app.state.jobs = YouTubeSearchService(
+            app.state.live,
+            app.state.credentials,
+            app.state.quota,
+            YouTubeProvider(app.state.youtube),
+        )
         app.state.searching = False
         try:
             yield
         finally:
+            await app.state.jobs.stop()
             await app.state.youtube.close()
             app.state.live.close()
             app.state.engine.dispose()
@@ -124,6 +135,10 @@ def create_app(
     app.add_middleware(
         TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"]
     )
+
+    @app.exception_handler(LiveError)
+    async def live_failure(request: Request, exc: LiveError):
+        return JSONResponse({"detail": exc.code}, 409)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request: Request, exc: RequestValidationError):
