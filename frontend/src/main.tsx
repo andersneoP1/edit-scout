@@ -31,8 +31,22 @@ import { Sidebar, route, pages } from './Sidebar'
 import { Live } from './Live'
 
 function App() {
-  const [live, mode] = useState(() => sessionStorage.getItem('mode') === 'live')
+  const [live, mode] = useState(
+    () => location.hash === '#youtube' || sessionStorage.getItem('mode') === 'live',
+  )
+  useEffect(() => {
+    const open = () => {
+      if (location.hash === '#youtube') {
+        sessionStorage.setItem('mode', 'live')
+        mode(true)
+      }
+    }
+    open()
+    window.addEventListener('hashchange', open)
+    return () => window.removeEventListener('hashchange', open)
+  }, [])
   function switchMode() {
+    if (location.hash === '#youtube') history.replaceState(null, '', '#settings')
     sessionStorage.setItem('mode', live ? 'demo' : 'live')
     mode(!live)
     window.scrollTo(0, 0)

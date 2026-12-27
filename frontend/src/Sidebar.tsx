@@ -24,6 +24,7 @@ const nav = {
 }
 export function route(): Page {
   const name = location.hash.slice(1)
+  if (name === 'youtube') return 'settings'
   return Object.hasOwn(nav, name) ? (name as Page) : 'search'
 }
 

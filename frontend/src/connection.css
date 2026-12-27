@@ -1,0 +1,68 @@
+.connection {
+  min-width: 0;
+}
+.connection-state,
+.conn-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.connection-state {
+  color: var(--sub);
+  font-weight: 500;
+}
+.connection-state.enabled {
+  color: var(--green);
+}
+.connection small {
+  color: var(--sub);
+  font-size: 12px;
+}
+.connection .feedback {
+  color: var(--violet);
+}
+.connection a,
+.modal-inner p a {
+  color: var(--violet);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.connection a svg.lucide {
+  display: inline;
+  width: 13px;
+  height: 13px;
+}
+.connection .facts > div {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.connection .field input {
+  font-size: 16px;
+}
+.conn-actions .btn {
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: 38px;
+  padding-block: 8px;
+}
+.live-heading h1 {
+  margin-right: auto;
+}
+.live-heading .btn {
+  height: 36px;
+}
+@media (max-width: 700px) {
+  .conn-actions .btn {
+    flex: auto;
+    min-height: 44px;
+  }
+  .live-heading .btn {
+    font-size: 12px;
+  }
+  .connection .weight small {
+    font-size: 11px;
+  }
+}

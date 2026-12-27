@@ -191,7 +191,17 @@ export function Preferences({
               {['Instagram', 'YouTube', 'Ollama'].map((service) => (
                 <div key={service}>
                   <dt>{service}</dt>
-                  <dd>{service === 'Ollama' ? 'Не подключена' : 'Не подключён'}</dd>
+                  <dd>
+                    {service === 'YouTube' ? (
+                      <button className="link" onClick={switchMode}>
+                        Настроить в Live
+                      </button>
+                    ) : service === 'Ollama' ? (
+                      'Не подключена'
+                    ) : (
+                      'Не подключён'
+                    )}
+                  </dd>
                 </div>
               ))}
             </dl>

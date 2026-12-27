@@ -1,5 +1,4 @@
 import { defineConfig } from '@playwright/test'
-import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 
 const port = 18867
@@ -24,8 +23,7 @@ export default defineConfig({
   webServer: {
     cwd: root,
     command:
-      python + ' -m uvicorn backend.main:app --host 127.0.0.1 --port ' + port + ' --log-level warning',
-    env: { EDITSCOUT_DB: path.join(root, '.runtime', 'tests', randomUUID() + '.sqlite') },
+      python + ' -m uvicorn tests.stand:app --host 127.0.0.1 --port ' + port + ' --log-level warning',
     url: baseURL + '/api/health',
     reuseExistingServer: false,
     timeout: 20000,
