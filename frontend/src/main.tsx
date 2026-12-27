@@ -15,6 +15,7 @@ import {
   Video,
   Download,
   Database,
+  History,
   RotateCcw,
   Square,
 } from 'lucide-react'
@@ -26,6 +27,7 @@ import { ranked, stages, validate } from './format'
 import { IconButton, Modal, Select, Toast, type Update, type Notice } from './ui'
 import { NetworkIcon } from './Portrait'
 import { Advanced, Followers, Presets, options } from './Filters'
+import { SearchLog } from './History'
 import { Profile } from './Profile'
 import { Results } from './Results'
 
@@ -36,7 +38,7 @@ const pages = {
   history: 'История поиска',
   settings: 'Настройки',
 }
-const nav = { search: Search, database: Database, favorites: Star }
+const nav = { search: Search, database: Database, favorites: Star, history: History }
 function route(): Page {
   const name = location.hash.slice(1)
   return Object.hasOwn(nav, name) ? (name as Page) : 'search'
@@ -191,6 +193,15 @@ function Desk({ initial }: { initial: Workspace }) {
   function change(patch: Partial<Filters>) {
     apply({ ...filters, ...patch })
   }
+  async function removeEntry(id: number) {
+    try {
+      await api('history/' + id, 'DELETE')
+      set((d) => ({ ...d, history: d.history.filter((h) => h.id !== id) }))
+      tell({ message: 'Запись удалена' })
+    } catch (e) {
+      problem(e)
+    }
+  }
   function open(person: Person) {
     inspect(person.creator.id)
     if (!person.state.viewed) void update([person.creator.id], { viewed: true })
@@ -230,13 +241,16 @@ function Desk({ initial }: { initial: Workspace }) {
             return (
               <a
                 key={key}
+                aria-label={pages[key]}
                 title={pages[key]}
                 href={'#' + key}
                 aria-current={page === key ? 'page' : undefined}
               >
                 <I />
                 <span>{pages[key]}</span>
-                {key !== 'search' && counts[key] > 0 && <small>{counts[key]}</small>}
+                {(key === 'database' || key === 'favorites') && counts[key] > 0 && (
+                  <small>{counts[key]}</small>
+                )}
               </a>
             )
           })}
@@ -290,132 +304,150 @@ function Desk({ initial }: { initial: Workspace }) {
           </div>
         </header>
         <div className="page" key={page}>
-          {page === 'search' ? (
-            <form
-              className="discovery"
-              onSubmit={(e) => {
-                e.preventDefault()
-                run()
+          {page === 'history' ? (
+            <SearchLog
+              history={data.history}
+              remove={removeEntry}
+              go={() => navigate('search')}
+              repeat={(f) => {
+                navigate('search')
+                run(f)
               }}
-            >
-              <div className="search-row">
-                <div className="search-input">
-                  <Search />
-                  <input
-                    aria-label="Запрос"
-                    ref={input}
-                    maxLength={150}
-                    placeholder="Имя, никнейм или ключевые слова"
-                    value={filters.query}
-                    onChange={(e) => change({ query: e.target.value })}
-                  />
-                  {filters.query ? (
-                    <IconButton label="Очистить запрос" onClick={() => change({ query: '' })}>
-                      <X />
-                    </IconButton>
-                  ) : (
-                    <kbd>Ctrl K</kbd>
-                  )}
-                </div>
-                <div className="seg platforms">
-                  {([null, 'Instagram', 'YouTube'] as const).map((platform) => (
-                    <button
-                      type="button"
-                      aria-pressed={filters.platform === platform}
-                      key={platform || 'all'}
-                      className={filters.platform === platform ? 'active' : ''}
-                      onClick={() => change({ platform })}
-                    >
-                      {platform && <NetworkIcon platform={platform} />}
-                      {platform || 'Все'}
+            />
+          ) : (
+            <>
+              {page === 'search' ? (
+                <form
+                  className="discovery"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    run()
+                  }}
+                >
+                  <div className="search-row">
+                    <div className="search-input">
+                      <Search />
+                      <input
+                        aria-label="Запрос"
+                        ref={input}
+                        maxLength={150}
+                        placeholder="Имя, никнейм или ключевые слова"
+                        value={filters.query}
+                        onChange={(e) => change({ query: e.target.value })}
+                      />
+                      {filters.query ? (
+                        <IconButton label="Очистить запрос" onClick={() => change({ query: '' })}>
+                          <X />
+                        </IconButton>
+                      ) : (
+                        <kbd>Ctrl K</kbd>
+                      )}
+                    </div>
+                    <div className="seg platforms">
+                      {([null, 'Instagram', 'YouTube'] as const).map((platform) => (
+                        <button
+                          type="button"
+                          aria-pressed={filters.platform === platform}
+                          key={platform || 'all'}
+                          className={filters.platform === platform ? 'active' : ''}
+                          onClick={() => change({ platform })}
+                        >
+                          {platform && <NetworkIcon platform={platform} />}
+                          {platform || 'Все'}
+                        </button>
+                      ))}
+                    </div>
+                    <button className="btn primary launch" disabled={!!progress}>
+                      <ScanSearch />
+                      Найти блогеров
                     </button>
-                  ))}
-                </div>
-                <button className="btn primary launch" disabled={!!progress}>
-                  <ScanSearch />
-                  Найти блогеров
-                </button>
-              </div>
-              <div className="filter-row">
-                <Select
-                  label="Тематика"
-                  value={filters.topic || ''}
-                  options={options(data.choices.topic, 'Все тематики')}
-                  onChange={(topic) => change({ topic: topic || null })}
-                  icon={<Tag />}
-                />
-                <Followers filters={filters} change={change} />
-                <Select
-                  label="Монтаж"
-                  value={filters.editing || ''}
-                  options={options(data.choices.quality, 'Монтаж')}
-                  onChange={(editing) => change({ editing: editing || null })}
-                  icon={<Video />}
-                />
-                <Advanced
-                  filters={filters}
-                  choices={data.choices}
-                  change={change}
-                  defaults={data.defaults.filters}
-                  run={run}
-                />
-                <button className="btn ghost" type="button" onClick={() => apply(data.defaults.filters)}>
-                  <RotateCcw />
-                  Сбросить
-                </button>
-              </div>
-              {issue && (
-                <div role="alert" className="issue">
-                  {issue}
-                  <button className="link">Повторить</button>
+                  </div>
+                  <div className="filter-row">
+                    <Select
+                      label="Тематика"
+                      value={filters.topic || ''}
+                      options={options(data.choices.topic, 'Все тематики')}
+                      onChange={(topic) => change({ topic: topic || null })}
+                      icon={<Tag />}
+                    />
+                    <Followers filters={filters} change={change} />
+                    <Select
+                      label="Монтаж"
+                      value={filters.editing || ''}
+                      options={options(data.choices.quality, 'Монтаж')}
+                      onChange={(editing) => change({ editing: editing || null })}
+                      icon={<Video />}
+                    />
+                    <Advanced
+                      filters={filters}
+                      choices={data.choices}
+                      change={change}
+                      defaults={data.defaults.filters}
+                      run={run}
+                    />
+                    <button
+                      className="btn ghost"
+                      type="button"
+                      onClick={() => apply(data.defaults.filters)}
+                    >
+                      <RotateCcw />
+                      Сбросить
+                    </button>
+                  </div>
+                  {issue && (
+                    <div role="alert" className="issue">
+                      {issue}
+                      <button className="link">Повторить</button>
+                    </div>
+                  )}
+                </form>
+              ) : (
+                <div className="filter-row library">
+                  <div className="search-input">
+                    <Search />
+                    <input
+                      placeholder="Имя, никнейм или заметка"
+                      aria-label="Поиск по списку"
+                      value={dbQuery}
+                      onChange={(e) => filterDB(e.target.value)}
+                    />
+                  </div>
+                  <Select
+                    label="Тематика"
+                    options={options(data.choices.topic, 'Все тематики')}
+                    value={dbTopic}
+                    onChange={topicDB}
+                    icon={<Tag />}
+                  />
+                  <Select
+                    label="Статус"
+                    options={options(data.choices.status, 'Все статусы')}
+                    value={dbStatus}
+                    onChange={statusDB}
+                    icon={<SlidersHorizontal />}
+                  />
+                  <IconButton
+                    label="Сбросить фильтры списка"
+                    onClick={() => {
+                      statusDB('')
+                      topicDB('')
+                      filterDB('')
+                    }}
+                  >
+                    <RotateCcw />
+                  </IconButton>
                 </div>
               )}
-            </form>
-          ) : (
-            <div className="filter-row library">
-              <div className="search-input">
-                <Search />
-                <input
-                  placeholder="Имя, никнейм или заметка"
-                  aria-label="Поиск по списку"
-                  value={dbQuery}
-                  onChange={(e) => filterDB(e.target.value)}
-                />
-              </div>
-              <Select
-                label="Тематика"
-                options={options(data.choices.topic, 'Все тематики')}
-                value={dbTopic}
-                onChange={topicDB}
-                icon={<Tag />}
+              <Results
+                key={page + generation}
+                {...{ people: list, page, view, sort, update, open, exportRows }}
+                onSort={order}
+                onView={display}
+                statuses={data.choices.status}
+                reset={() => (page === 'search' ? run(data.defaults.filters) : navigate('search'))}
               />
-              <Select
-                label="Статус"
-                options={options(data.choices.status, 'Все статусы')}
-                value={dbStatus}
-                onChange={statusDB}
-                icon={<SlidersHorizontal />}
-              />
-              <IconButton
-                label="Сбросить фильтры списка"
-                onClick={() => {
-                  statusDB('')
-                  topicDB('')
-                  filterDB('')
-                }}
-              >
-                <RotateCcw />
-              </IconButton>
-            </div>
-          )}
-          <Results
-            key={page + generation}
-            {...{ people: list, page, view, sort, update, open, exportRows }}
-            onSort={order}
-            onView={display}
-            statuses={data.choices.status}
-            reset={() => (page === 'search' ? run(data.defaults.filters) : navigate('search'))}
-          />
+            </>
+          )}{' '}
         </div>
       </main>
       {p && (

@@ -1,0 +1,37 @@
+.log {
+  display: grid;
+  gap: 14px;
+}
+.log .panel {
+  padding: 20px;
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+}
+.log p {
+  color: var(--sub);
+  margin: 6px 0 12px;
+  font-size: 13px;
+}
+.log .chips span {
+  background: #202026;
+  border-color: #313138;
+  color: var(--soft);
+  white-space: normal;
+  max-width: 100%;
+}
+@media (max-width: 700px) {
+  .log .panel {
+    padding: 16px;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .log .panel > div {
+    width: 100%;
+    justify-content: space-between;
+  }
+  nav a {
+    font-size: 10px;
+    letter-spacing: -0.025em;
+  }
+}
