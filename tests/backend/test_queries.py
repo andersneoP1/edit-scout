@@ -7,7 +7,14 @@ import pytest
 from pydantic import ValidationError
 
 from backend.local.ollama import InferenceCancelled, LocalError, OllamaProvider
-from backend.local.queries import Candidate, QueryRequest, normalize, too_close, validate_idea
+from backend.local.queries import (
+    Candidate,
+    QueryRequest,
+    normalize,
+    prompt_for,
+    too_close,
+    validate_idea,
+)
 from tests.ollama_stand import ollama_response
 
 from .test_jobs import finished, instance
@@ -55,6 +62,15 @@ def test_similar_and_language():
     assert variant and variant.topic == SPEC.topic
     with pytest.raises(ValidationError):
         QueryRequest.model_validate({"topic": "", "count": "3", "creator": "x"})
+
+
+def test_english_query_with_russian_topic():
+    spec = QueryRequest(topic="Фитнес", language="en")
+    prompt = prompt_for(spec, 2, [], 2048)
+    assert "English only" in prompt and spec.topic in prompt
+    assert validate_idea(proposed("How to train at home"), spec, [])
+    assert not validate_idea(proposed("How to train дома"), spec, [])
+    assert not validate_idea(proposed("Как тренироваться дома"), spec, [])
 
 
 def test_queries_only_use_explicit_data(workdir):

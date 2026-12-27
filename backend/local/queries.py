@@ -76,8 +76,9 @@ def too_close(left: str, right: str) -> bool:
 
 def language_matches(text, language):
     letters = sum(ch.isalpha() for ch in text)
-    pattern = r"[а-яё]" if language == "ru" else r"[a-z]"
-    return letters >= 4 and len(re.findall(pattern, text.lower())) / letters >= 0.60
+    if language == "en":
+        return letters >= 4 and len(re.findall(r"[a-z]", text.lower())) == letters
+    return letters >= 4 and len(re.findall(r"[а-яё]", text.lower())) / letters >= 0.60
 
 
 # В ответах не требуются цифры, имена каналов, контакты или ссылки.
@@ -133,10 +134,23 @@ def prompt_for(spec, count, avoid, context):
         examples.append(old)
     criteria = spec.model_dump(exclude={"count", "avoid", "diversity", "language"})
     criteria["уже были"] = examples
-    lang = "русском" if spec.language == "ru" else "английском"
+    if spec.language == "en":
+        return (
+            f"Write exactly {count} natural English search queries for videos. "
+            "The text field must be written in English only, even if the input is Russian. "
+            "Each query should be a specific topic-related title or question, four to nine words. "
+            "Use the format, intent and keywords but avoid exclude and previous queries. "
+            "Vary your examples and avoid claims, names, links, contacts, numbers and statistics. "
+            "Write the other fields in Russian: topic, intent and reason (brief rationale). "
+            "Requested variation: "
+            + spec.diversity
+            + ".\nCriteria: "
+            + json.dumps(criteria, ensure_ascii=False)
+            + "\nRemember, the search query itself must be in English. Use Latin letters in text."
+        )
     return (
         f"Придумай ровно {count} поисковых фраз для поиска видео по критериям. "
-        f"Поле text на {lang} языке. Пиши как живой человек в строке поиска, "
+        "Поле text на русском языке. Пиши как живой человек в строке поиска, "
         "от четырёх до девяти слов, без кавычек, меток и рекламы. "
         "Представь, как автор назвал бы ролик. Для опыта пиши от первого лица, "
         "для объяснения задавай прямой вопрос о предмете. "
