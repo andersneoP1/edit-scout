@@ -3,7 +3,6 @@ import { createRoot } from 'react-dom/client'
 import { MotionConfig } from 'motion/react'
 import {
   Search,
-  Users,
   Star,
   CircleHelp,
   PanelLeftClose,
@@ -28,6 +27,7 @@ import type { Filters, Workspace, State, Page, Person, Progress } from './types'
 import { number, ranked, stages, validate } from './format'
 import { IconButton, Modal, Select, Toast, Score, type Update, type Notice } from './ui'
 import { Avatar, NetworkIcon } from './Portrait'
+import { Advanced, Followers, Presets, options } from './Filters'
 import { Favorite, Results } from './Results'
 
 const pages = {
@@ -264,6 +264,17 @@ function Desk({ initial }: { initial: Workspace }) {
         <header className="heading">
           <h1>{page === 'search' ? 'Поиск блогеров' : pages[page]}</h1>
           <div className="flex gap-2 items-center">
+            {page === 'search' && (
+              <Presets
+                filters={filters}
+                presets={data.presets}
+                load={(f) => {
+                  apply(f)
+                  tell({ message: 'Пресет загружен. Запустите поиск.' })
+                }}
+                save={(presets) => set((d) => ({ ...d, presets }))}
+              />
+            )}
             {page === 'database' && (
               <button
                 className="btn"
@@ -334,29 +345,20 @@ function Desk({ initial }: { initial: Workspace }) {
                   onChange={(topic) => change({ topic: topic || null })}
                   icon={<Tag />}
                 />
-                <Select
-                  label="Подписчики"
-                  value={filters.min_followers === null ? '' : String(filters.min_followers)}
-                  options={{
-                    '': 'Подписчики',
-                    '1000': '1 000 – 100 000',
-                    '10000': '10 000 – 50 000',
-                    '50000': 'От 50 000',
-                  }}
-                  onChange={(v) =>
-                    change({
-                      min_followers: v ? Number(v) : null,
-                      max_followers: v === '1000' ? 100000 : v === '10000' ? 50000 : null,
-                    })
-                  }
-                  icon={<Users />}
-                />
+                <Followers filters={filters} change={change} />
                 <Select
                   label="Монтаж"
                   value={filters.editing || ''}
                   options={options(data.choices.quality, 'Монтаж')}
                   onChange={(editing) => change({ editing: editing || null })}
                   icon={<Video />}
+                />
+                <Advanced
+                  filters={filters}
+                  choices={data.choices}
+                  change={change}
+                  defaults={data.defaults.filters}
+                  run={run}
                 />
                 <button className="btn ghost" type="button" onClick={() => apply(data.defaults.filters)}>
                   <RotateCcw />
@@ -495,9 +497,6 @@ function Desk({ initial }: { initial: Workspace }) {
       {notice && <Toast notice={notice} close={() => tell(undefined)} />}
     </div>
   )
-}
-export function options(list: string[], label: string) {
-  return { '': label, ...Object.fromEntries(list.map((item) => [item, item])) }
 }
 createRoot(document.getElementById('root')!).render(
   <MotionConfig reducedMotion="user">
