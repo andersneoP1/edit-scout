@@ -59,3 +59,27 @@ def test_personal_presets_and_explicit_clear():
         assert (
             not data["history"] and data["quota"]["total"] == 1 and data["connection"]["available"]
         )
+
+
+def test_review_patch_and_undo_keep_other_fields(workdir):
+    with instance(workdir / "edit.sqlite") as client:
+        job = client.post("search", json=MANUAL).json()["id"]
+        finished(client)
+        clip = client.get("results/" + job).json()[0]["items"][0]["clip"]
+        path = "review/" + clip
+        assert client.patch(path, json={}).status_code == 409
+        assert client.patch(path, json={"decision": "автоматически"}).status_code == 422
+        assert client.patch(path, json={"decision": "Подходит"}).is_success
+        undo = {"expected_decision": "Подходит", "decision": None}
+        assert client.patch(path, json=undo).json()["review"] is None
+        assert clip not in finished(client)["reviews"]
+        assert client.put(path, json={"note": "Заметка", "editing": "Среднее"}).is_success
+        assert client.patch(path, json={"decision": "Подходит"}).is_success
+        assert client.patch(path, json={"note": "Изменено"}).is_success
+        values = client.patch(path, json=undo).json()["review"]["values"]
+        assert values["editing"] == "Среднее" and values["note"] == "Изменено"
+        assert client.patch(path, json={"decision": "Проверить позже"}).is_success
+        assert client.patch(path, json=undo).json()["detail"] == "changed"
+        assert finished(client)["quota"]["total"] == 1
+    with instance(workdir / "edit.sqlite") as client:
+        assert finished(client)["reviews"][clip]["values"]["decision"] == "Проверить позже"

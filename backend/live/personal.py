@@ -42,6 +42,10 @@ class Review(Model):
     note: str = Field(default="", max_length=4000)
 
 
+class ReviewChange(Review):
+    expected_decision: Decision | None = None
+
+
 class Collection(Model):
     saved: bool
     favorite: bool
@@ -102,21 +106,46 @@ async def view(request: Request, clip: str):
     return {"ok": True}
 
 
+def save_review(db, clip: str, body: Review):
+    entry = {
+        "source": "manual",
+        "state": "manual_review",
+        "updated": datetime.now(UTC).isoformat(),
+        "values": body.model_dump(),
+    }
+    db.put("reviews", clip, entry)
+    return entry
+
+
+@router.patch("/review/{clip}")
+async def change_review(request: Request, clip: str, body: ReviewChange):
+    """При быстрой проверке не перезаписываем остальные поля и чужие решения."""
+    changes = body.model_dump(exclude_unset=True, exclude={"expected_decision"})
+    if not changes:
+        raise LiveError("parameters")
+    with request.app.state.live.transaction() as db:
+        existing = db.get("reviews", clip)
+        if not existing:
+            cached(db, clip)
+        values = Review.model_validate(existing["values"] if existing else {})
+        if (
+            "expected_decision" in body.model_fields_set
+            and values.decision != body.expected_decision
+        ):
+            raise LiveError("changed")
+        merged = Review.model_validate(values.model_dump() | changes)
+        if merged == Review():
+            db.delete("reviews", clip)
+            return {"review": None}
+        return {"review": save_review(db, clip, merged)}
+
+
 @router.put("/review/{clip}")
 async def review(request: Request, clip: str, body: Review):
     with request.app.state.live.transaction() as db:
         if not db.get("reviews", clip):
             cached(db, clip)
-        db.put(
-            "reviews",
-            clip,
-            {
-                "source": "manual",
-                "state": "manual_review",
-                "updated": datetime.now(UTC).isoformat(),
-                "values": body.model_dump(),
-            },
-        )
+        save_review(db, clip, body)
     return {"ok": True}
 
 
