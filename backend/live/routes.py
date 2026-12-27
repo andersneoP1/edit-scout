@@ -3,11 +3,14 @@ from pydantic import Field, SecretStr
 
 from .. import VERSION
 from ..domain import Model
+from .personal import personal
+from .personal import router as personal_router
 from .quota import Budget, LiveError
 from .scheduler import Schedule
 from .search import JobSpec
 
 router = APIRouter(prefix="/api/live")
+router.include_router(personal_router)
 
 
 class KeyInput(Model):
@@ -113,7 +116,5 @@ async def workspace(request: Request):
                 row[0] for row in r.execute("SELECT name FROM records WHERE kind='results'")
             ],
             "history": list(r.all("history").values()),
-            "reviews": r.all("reviews"),
-            "collections": r.all("collections"),
-            "presets": list(r.all("presets").values()),
+            **personal(r),
         }

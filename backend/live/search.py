@@ -52,6 +52,7 @@ def cache(db, job, group):
         # Обновляем только ту публикацию, которую пользователь сохранил явно.
         if item["author"] and db.get("collections", item["author"], {}).get("clip") == item["clip"]:
             db.put("shelf", item["author"], item, expires)
+            db.put("collections", item["author"], db.get("collections", item["author"]), expires)
     results = db.get("results", job["id"], [])
     results.append(group)
     db.put("results", job["id"], results, job["expires"])
