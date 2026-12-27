@@ -7,6 +7,7 @@ import shutil
 import time
 import unicodedata
 from collections.abc import AsyncIterable
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote
@@ -18,6 +19,7 @@ from .probe import MediaInfo, inspect_file
 from .tools import RUNTIME
 
 SUFFIXES = {".mp4", ".mov", ".webm", ".mkv"}
+OWNED_SUFFIXES = SUFFIXES | {".pcm"}
 TTL = 3600
 KEEP_FREE = 128 * 1024**2
 BLOCK = 1024**2
@@ -122,7 +124,7 @@ class Uploads:
                 if (
                     re.fullmatch("[a-f0-9]{32}", token)
                     and isinstance(suffix, str)
-                    and suffix in SUFFIXES
+                    and suffix in OWNED_SUFFIXES
                 ):
                     try:
                         (self.directory / (token + suffix)).unlink(missing_ok=True)
@@ -155,12 +157,32 @@ class Uploads:
             not re.fullmatch("[a-f0-9]{32}", token)
             or path.parent != self.directory
             or path.stem != token
-            or path.suffix not in SUFFIXES
+            or path.suffix not in OWNED_SUFFIXES
         ):
             raise LocalError("Недопустимая операция с временным файлом.")
         path.unlink(missing_ok=True)
         with self.store.transaction() as db:
             db.delete("uploads", token)
+
+    @contextmanager
+    def waveform(self, seconds: float):
+        """32 000 байт/с для автономной модели. Никогда не заменяем существующий файл."""
+        self.directory.mkdir(exist_ok=True, parents=True)
+        token = uuid4().hex
+        path = self.directory / (token + ".pcm")
+        if (
+            path.exists()
+            or shutil.disk_usage(self.directory).free
+            < KEEP_FREE + sum(self.receiving.values()) + int(seconds * 32000) + 65536
+        ):
+            yield None
+            return
+        with self.store.transaction() as db:
+            db.put("uploads", token, ".pcm")
+        try:
+            yield path
+        finally:
+            self._discard(token, path)
 
     def get(self, token):
         self.sweep()

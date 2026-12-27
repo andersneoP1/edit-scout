@@ -13,6 +13,7 @@ from urllib.parse import quote
 from backend.local.ollama import LocalError
 from backend.local.resources import PROFILES
 from backend.local.settings import LocalStore
+from backend.media.audio import measure
 from backend.media.options import Span
 from backend.media.process import ACTIVE
 from backend.media.scenes import extract, scan
@@ -81,12 +82,30 @@ async def check(folder, registry):
             for frame in data.frames:
                 assert 0 <= frame.time < info.duration
                 assert await extract(item.path, info, frame.time, 576)
+            t0 = time.perf_counter()
+            with registry.waveform(clip.length) as pcm:
+                assert pcm
+                sound = await measure(item.path, info, clip, pcm)
+                if not info.audio:
+                    assert not sound and not pcm.exists()
+                else:
+                    assert sound and not sound.silent and sound.lufs is not None
+                    assert abs(pcm.stat().st_size / 32000 - clip.length) < 0.05
+                    if name == "levels.mkv":
+                        for span, (a, b) in zip(sound.quiet, ref["levels_silence"], strict=True):
+                            assert abs(span.start - a) < 0.11 and abs(span.end - b) < 0.11
+                        assert sound.clipping == [Span(start=10, end=12)] and len(sound.jumps) == 2
+                    if name == "coffee-30.mp4":
+                        assert sound.jumps and 15 <= sound.jumps[0].time <= 16
+                        assert not sound.clipping
             print(
                 name,
                 info.duration,
                 info.aspect,
                 info.fps,
                 info.audio_codec,
+                "аудио, мс",
+                round(1000 * (time.perf_counter() - t0)),
                 "приём, мс",
                 round((ready - begin) * 1000),
                 "сцены, мс",
