@@ -16,17 +16,19 @@ import {
   Download,
   Database,
   History,
+  Settings as SettingsIcon,
   RotateCcw,
   Square,
 } from 'lucide-react'
 import '@fontsource-variable/inter'
 import './style.css'
 import { api, download, search } from './api'
-import type { Filters, Workspace, State, Page, Person, Progress } from './types'
+import type { Filters, Workspace, State, Page, Person, Progress, Settings } from './types'
 import { ranked, stages, validate } from './format'
 import { IconButton, Modal, Select, Toast, type Update, type Notice } from './ui'
 import { NetworkIcon } from './Portrait'
 import { Advanced, Followers, Presets, options } from './Filters'
+import { Preferences } from './Settings'
 import { SearchLog } from './History'
 import { Profile } from './Profile'
 import { Results } from './Results'
@@ -38,7 +40,13 @@ const pages = {
   history: 'История поиска',
   settings: 'Настройки',
 }
-const nav = { search: Search, database: Database, favorites: Star, history: History }
+const nav = {
+  search: Search,
+  database: Database,
+  favorites: Star,
+  history: History,
+  settings: SettingsIcon,
+}
 function route(): Page {
   const name = location.hash.slice(1)
   return Object.hasOwn(nav, name) ? (name as Page) : 'search'
@@ -193,6 +201,32 @@ function Desk({ initial }: { initial: Workspace }) {
   function change(patch: Partial<Filters>) {
     apply({ ...filters, ...patch })
   }
+  async function saveSettings(settings?: Settings) {
+    try {
+      if (settings) await api('settings', 'PUT', settings)
+      else await api('reset', 'POST', { confirm: true })
+      const fresh = await api<Workspace>('workspace')
+      set(fresh)
+      apply(fresh.settings.filters)
+      results(fresh.results)
+      order(fresh.settings.sort)
+      display(fresh.settings.view)
+      setIssue('')
+      positions.current = {}
+      if (!settings) {
+        filterDB('')
+        statusDB('')
+        topicDB('')
+        fold(false)
+        localStorage.removeItem('collapsed')
+      }
+      tell({ message: settings ? 'Настройки сохранены. Баллы пересчитаны.' : 'Демоданные сброшены' })
+      return true
+    } catch (e) {
+      problem(e)
+      return false
+    }
+  }
   async function removeEntry(id: number) {
     try {
       await api('history/' + id, 'DELETE')
@@ -247,7 +281,10 @@ function Desk({ initial }: { initial: Workspace }) {
                 aria-current={page === key ? 'page' : undefined}
               >
                 <I />
-                <span>{pages[key]}</span>
+                <span className="nav-long">{pages[key]}</span>
+                <span className="nav-short">
+                  {key === 'database' ? 'База' : key === 'history' ? 'История' : pages[key]}
+                </span>
                 {(key === 'database' || key === 'favorites') && counts[key] > 0 && (
                   <small>{counts[key]}</small>
                 )}
@@ -290,12 +327,13 @@ function Desk({ initial }: { initial: Workspace }) {
             )}
             {page === 'database' && (
               <button
-                className="btn"
+                className="btn export"
+                aria-label="Экспорт CSV"
                 disabled={!list.length}
                 onClick={() => exportRows(list.map((x) => x.creator.id))}
               >
                 <Download />
-                Экспорт CSV
+                <span>Экспорт </span>CSV
               </button>
             )}
             <IconButton label="Как работает деморежим" onClick={() => explain(true)}>
@@ -304,7 +342,9 @@ function Desk({ initial }: { initial: Workspace }) {
           </div>
         </header>
         <div className="page" key={page}>
-          {page === 'history' ? (
+          {page === 'settings' ? (
+            <Preferences data={data} save={saveSettings} update={update} />
+          ) : page === 'history' ? (
             <SearchLog
               history={data.history}
               remove={removeEntry}

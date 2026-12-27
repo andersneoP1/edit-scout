@@ -1,0 +1,171 @@
+.nav-short {
+  display: none;
+}
+@media (max-width: 700px) {
+  nav .nav-short {
+    display: inline;
+  }
+  nav .nav-long {
+    display: none;
+  }
+}
+.preferences {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+.column {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.preferences .panel,
+.panel.reset {
+  padding: 22px;
+}
+.preferences h2 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 17px;
+}
+.preferences h2 svg.lucide {
+  color: var(--violet);
+}
+.preferences p,
+.reset p,
+.pref-save p {
+  font-size: 13px;
+  color: var(--sub);
+  margin-top: 9px;
+}
+.preferences .fields,
+.preferences .facts {
+  margin-top: 18px;
+}
+.preferences .fields .ratio {
+  grid-column: 1/-1;
+}
+.preferences .chips {
+  margin: 6px 0 14px;
+}
+.preferences .chips span {
+  background: #222227;
+  border-color: #303035;
+  color: var(--soft);
+}
+.preferences .error {
+  color: #ff989e;
+}
+.weight,
+.reset,
+.pref-save {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.weight {
+  margin-top: 10px;
+  color: var(--soft);
+}
+.weight input {
+  margin-left: auto;
+  width: 72px;
+  height: 36px;
+  border-radius: 7px;
+  border: 1px solid #38383e;
+  background: #101014;
+  padding: 0 10px;
+  color: white;
+}
+.preferences .facts dd {
+  font-size: 12px;
+}
+.reset > div {
+  margin-right: auto;
+}
+.reset p {
+  margin-top: 4px;
+}
+.pref-save {
+  justify-content: space-between;
+  padding: 18px 0;
+}
+.pref-save p {
+  margin-top: 0;
+}
+.pref-save .btn {
+  height: 43px;
+}
+@media (min-width: 1500px) {
+  .preferences .panel {
+    padding: 26px;
+  }
+  .preferences .fields {
+    gap: 20px;
+  }
+  .weight {
+    margin-top: 13px;
+  }
+}
+@media (max-width: 920px) {
+  .nav-short {
+    display: none;
+  }
+  @media (max-width: 700px) {
+    nav .nav-short {
+      display: inline;
+    }
+    nav .nav-long {
+      display: none;
+    }
+  }
+  .preferences {
+    grid-template-columns: 1fr;
+  }
+  .preferences .panel,
+  .panel.reset {
+    padding: 17px;
+  }
+  .weight input {
+    height: 41px;
+  }
+  .preferences .fields > label:first-of-type {
+    grid-column: auto;
+  }
+  .pref-save .btn {
+    width: 100%;
+  }
+}
+@media (max-width: 700px) {
+  nav a {
+    max-width: 20%;
+    font-size: 10.5px;
+  }
+  nav a span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .heading .export span {
+    display: none;
+  }
+  .preferences .fields {
+    grid-template-columns: 1fr;
+  }
+  .preferences .fields label {
+    font-size: 13px;
+  }
+  .weight {
+    gap: 5px;
+  }
+  .weight input {
+    width: 60px;
+  }
+  .panel.reset .btn {
+    width: 100%;
+  }
+}
