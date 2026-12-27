@@ -48,6 +48,7 @@ class Scenes(Model):
     changes: list[Change]
     static: list[Span]
     zooms: list[Motion]
+    localized_motion: list[Span]
     scenes: list[Span]
     mean: float
     median: float
@@ -146,6 +147,7 @@ class Features:
     def compare(self, data):
         cv = self.cv
         factor = None
+        localized = False
         if cv is None:
             # Сетка цветных точек, 32 x 18, без декодирования полного ролика в память.
             signature = b"".join(
@@ -166,6 +168,11 @@ class Features:
 
             delta = diff(self.previous)
             drift = diff(self.anchor)
+            if self.gray is not None and 1.0 <= delta < 24:
+                changed = cv.countNonZero(
+                    cv.threshold(cv.absdiff(self.gray, gray), 25, 255, cv.THRESH_BINARY)[1]
+                ) / (WIDTH * HEIGHT)
+                localized = 0.015 <= changed <= 0.32
             if self.gray is not None and 2.8 <= delta < 30:
                 try:
                     factor = self.scale(gray)
@@ -176,7 +183,7 @@ class Features:
         if not stable or self.anchor is None:
             self.anchor = image
         self.previous = image
-        return signature, delta, stable, factor
+        return signature, delta, stable, factor, localized and factor is None
 
 
 class Scanner:
@@ -188,6 +195,8 @@ class Scanner:
         self.static: list[Span] = []
         self.anchor = clip.start
         self.zooms: list[Motion] = []
+        self.local_runs: list[Span] = []
+        self.local_start = None
         self.motion = []
         self.candidates: dict[tuple, Candidate] = {}
         self.previous_delta = 0.0
@@ -212,7 +221,12 @@ class Scanner:
                 )
         self.motion = []
 
-    def add(self, signature, delta, stable, factor):
+    def finish_local(self, t):
+        if self.local_start is not None and self.fps >= 3 and t - self.local_start >= 0.65:
+            self.local_runs.append(Span(start=self.local_start, end=t))
+        self.local_start = None
+
+    def add(self, signature, delta, stable, factor, localized=False):
         rel = self.n / self.fps
         self.n += 1
         t = round(self.clip.start + rel, 4)
@@ -224,6 +238,10 @@ class Scanner:
         bucket[1] += delta
         if not stable:
             self.finish_static(t)
+        if localized and self.local_start is None:
+            self.local_start = t
+        elif not localized:
+            self.finish_local(t)
         if not factor or self.motion and (self.motion[-1][1] - 1) * (factor - 1) < 0:
             self.finish_motion()
         if factor:
@@ -259,6 +277,7 @@ class Scanner:
         if not self.n or self.clip.length - self.n / self.fps > max(1 / self.fps, 0.5):
             raise LocalError("Видеоряд прерывается до конца выбранного отрезка.")
         self.finish_static(self.clip.end)
+        self.finish_local(self.clip.end)
         self.finish_motion()
         times = [self.clip.start, *(c.time for c in self.changes), self.clip.end]
         scenes = [Span(start=a, end=b) for a, b in pairwise(times)]
@@ -281,6 +300,7 @@ class Scanner:
             changes=self.changes,
             static=self.static,
             zooms=self.zooms,
+            localized_motion=self.local_runs,
             scenes=scenes,
             mean=round(statistics.mean(lengths), 3),
             median=round(statistics.median(lengths), 3),
