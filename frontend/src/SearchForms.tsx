@@ -12,11 +12,16 @@ import {
   ListFilter,
   Search,
   Power,
+  Pencil,
 } from 'lucide-react'
+import { starterPresets } from './searchPresets'
 import { IconButton, Modal, Select } from './ui'
 import { modes, messages, when, type Mode } from './Connection'
 import {
   defaults,
+  queryKey,
+  cachedSearch,
+  type Preset,
   suggest,
   validateOptions,
   type Options,
@@ -189,37 +194,74 @@ function Bundle({
   const [limit, change] = useState(initial?.queries.length ?? 3)
   const [options, update] = useState(initial?.options ?? defaults)
   const [feedback, notify] = useState('')
+  const templates = starterPresets(phrases)
+  const [editing, replace] = useState('')
   const queries = suggest(phrases, chosen, excluded, custom, limit)
   const spec: Spec = { queries, topics: chosen, mode: 'topic', options }
   const valid =
     limit > 0 && limit <= 25 && Number.isInteger(limit) && !!queries.length && !validateOptions(options)
+  function loadPreset(p: Preset) {
+    select(p.spec.topics)
+    add(p.spec.queries)
+    hide([])
+    change(p.spec.queries.length)
+    update(p.spec.options)
+    rename(p.name)
+    type('')
+    replace('')
+    notify('Набор загружен')
+  }
   function insert() {
     const q = text.trim()
-    if (!q || custom.some((t) => t.toLowerCase() === q.toLowerCase())) return
-    add([q, ...custom])
+    if (!queryKey(q)) return
+    if (queries.some((t) => t !== editing && queryKey(t) === queryKey(q))) {
+      notify('Эта фраза уже в подборке')
+      return
+    }
+    if (editing) {
+      add(queries.map((item) => (item === editing ? q : item)))
+      hide([...excluded.filter((v) => v !== q), editing])
+    } else {
+      add([q, ...custom])
+      hide(excluded.filter((v) => v !== q))
+    }
+    notify('')
     type('')
-    hide(excluded.filter((v) => v !== q))
+    replace('')
   }
   return (
     <Modal side title="Подборка запросов" close={close}>
       <div className="column live-form">
+        {templates.length > 0 && (
+          <div>
+            <label className="field">
+              Готовые пресеты
+              <Select
+                label="Готовые пресеты"
+                value={templates.some((p) => p.name === name) ? name : ''}
+                options={{
+                  '': 'Выберите подборку',
+                  ...Object.fromEntries(templates.map((p) => [p.name, p.name])),
+                }}
+                onChange={(name) => {
+                  const preset = templates.find((p) => p.name === name)
+                  if (preset) loadPreset(preset)
+                  else rename('')
+                }}
+              />
+            </label>
+            <p className="live-hint">
+              Измените фразы и сохраните свой набор. Запросы о первых выпусках не гарантируют возраст
+              автора или канала, размер аудитории и формат видео.
+            </p>
+          </div>
+        )}
         {data.presets.length > 0 && (
           <details open>
             <summary>Мои наборы</summary>
             {data.presets.map((p) => (
               <div key={p.name} className="phrase-row">
-                <button
-                  className="link"
-                  onClick={() => {
-                    select(p.spec.topics)
-                    add(p.spec.queries)
-                    hide([])
-                    change(p.spec.queries.length)
-                    update(p.spec.options)
-                    rename(p.name)
-                    notify('Набор загружен')
-                  }}
-                >
+                <button className="link" onClick={() => loadPreset(p)}>
                   {p.name} · {p.spec.queries.length}
                 </button>
                 <IconButton
@@ -252,8 +294,9 @@ function Bundle({
         </label>
         <div className="phrase-add">
           <label className="field">
-            Своя фраза
+            {editing ? 'Изменить запрос' : 'Своя фраза'}
             <input
+              id="custom-phrase"
               maxLength={200}
               placeholder="Добавьте запрос"
               value={text}
@@ -266,25 +309,56 @@ function Bundle({
               }}
             />
           </label>
-          <button className="btn" onClick={insert} disabled={!text.trim()}>
-            <Plus />
-            Добавить
+          <button className="btn" onClick={insert} disabled={!queryKey(text)}>
+            {editing ? (
+              'Заменить'
+            ) : (
+              <>
+                <Plus />
+                Добавить
+              </>
+            )}
           </button>
         </div>
+        {editing && (
+          <button
+            className="link"
+            onClick={() => {
+              type('')
+              replace('')
+            }}
+          >
+            Отменить правку
+          </button>
+        )}
         <div>
           <h3>Будут отправлены · {queries.length}</h3>
           {!queries.length && <p className="live-hint">Выберите тему или добавьте свою фразу.</p>}
           {queries.map((q) => (
             <div key={q} className="phrase-row">
-              <span>
+              <span className="grow">
                 {q}
                 <small>{phrases.find((p) => p.text === q)?.intent || 'своя фраза'}</small>
               </span>
+              <IconButton
+                label={'Изменить ' + q}
+                onClick={() => {
+                  replace(q)
+                  type(q)
+                  document.getElementById('custom-phrase')?.focus()
+                }}
+              >
+                <Pencil />
+              </IconButton>
               <IconButton
                 label={'Исключить ' + q}
                 onClick={() => {
                   hide([...excluded, q])
                   add(custom.filter((t) => t !== q))
+                  if (editing === q) {
+                    replace('')
+                    type('')
+                  }
                 }}
               >
                 <Trash2 />
@@ -314,7 +388,7 @@ function Bundle({
           </label>
           <button
             className="btn"
-            disabled={!valid || !name.trim()}
+            disabled={!valid || !name.trim() || !!editing}
             onClick={async () =>
               notify(
                 (await mutate('presets', 'PUT', { name, spec }))
@@ -331,7 +405,12 @@ function Bundle({
         {feedback && <p role="status">{feedback}</p>}
       </div>
       <div className="foot">
-        <button className="btn primary" disabled={!valid} onClick={() => submit(spec)}>
+        <small className="live-hint grow">
+          Поиск · {queries.length} из {data.quota.left.topic} доступных
+          <br />
+          Прочие · до {queries.length * 2} без повторов
+        </small>
+        <button className="btn primary" disabled={!valid || !!editing} onClick={() => submit(spec)}>
           Применить подборку · {queries.length}
         </button>
       </div>
@@ -465,12 +544,14 @@ function AutoForm({
 
 export function SearchForms({
   data,
+  show,
   phrases,
   mutate,
   run,
   pending,
 }: {
   data: Desk
+  show: (id: string) => void
   phrases: Phrase[]
   mutate: Mutate
   run: (s: Spec) => void
@@ -487,11 +568,12 @@ export function SearchForms({
   const manual = mode === 'manual'
   const spec: Spec | undefined = manual ? { mode, queries: [q.trim()], topics: [], options } : bundle
   const { schedule, connection: c, quota } = data
+  const cached = mode !== 'auto' && spec?.queries[0] && cachedSearch(data, spec)
   const plan = schedule.plan
   const left = quota.left[mode]
   const amount = mode === 'auto' ? plan.count : spec?.queries.length || 0
   const ready =
-    !!spec?.queries[0] &&
+    !!queryKey(spec?.queries[0] || '') &&
     !pending &&
     !!c.available &&
     !data.active &&
@@ -567,6 +649,14 @@ export function SearchForms({
               Найти на YouTube
             </button>
           </form>
+          {cached && (
+            <p className="live-hint">
+              Есть выдача от {when(cached.started)}.{' '}
+              <button className="link" onClick={() => show(cached.id)}>
+                Открыть без расхода квоты
+              </button>
+            </p>
+          )}
           {bundle && !manual && (
             <details>
               <summary>Проверить фразы · {bundle.queries.length}</summary>
@@ -576,7 +666,7 @@ export function SearchForms({
             </details>
           )}
           <p className="live-hint">
-            {amount
+            {amount && spec?.queries[0]
               ? 'План · ' +
                 amount +
                 ' запр. поиска и до ' +
@@ -607,8 +697,8 @@ export function SearchForms({
             Автопоиск · {state}
           </h3>
           <p>
-            Каждые {plan.interval} мин · до {amount} запросов за цикл · до {plan.limit} в сутки · тем{' '}
-            {plan.topics.length}
+            Каждые {plan.interval} мин · до {amount} запросов за цикл · до {amount * 2} прочих единиц без
+            повторов · до {plan.limit} поисков в сутки · тем {plan.topics.length}
           </p>
           <p>
             Доступно сегодня · {Math.max(0, Math.min(left, plan.limit - quota.used.auto))}. Следующий

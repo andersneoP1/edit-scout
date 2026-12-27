@@ -1,4 +1,6 @@
 import csv
+import re
+import unicodedata
 from itertools import zip_longest
 from pathlib import Path
 from typing import Protocol
@@ -25,6 +27,12 @@ class QuerySource(Protocol):
 QUERIES = Path(__file__).with_name("queries.tsv")
 
 
+def query_key(text: str) -> str:
+    """Сохраняем операторы YouTube, сравниваем без лишних пробелов и пунктуации."""
+    key = unicodedata.normalize("NFKC", text).lower().replace("ё", "е")
+    return re.sub(r"[\s.,!?…:;]+", " ", key).strip()
+
+
 class QueryLibrary:
     def __init__(self, path: Path = QUERIES):
         groups = {}
@@ -33,11 +41,12 @@ class QueryLibrary:
         with path.open(encoding="utf-8-sig", newline="") as stream:
             for row in csv.DictReader(stream, delimiter="\t"):
                 value = Phrase.model_validate(row)
-                if value.id in seen or value.text.casefold() in phrases:
-                    raise ValueError("Повтор идентификатора или фразы")
+                if value.id in seen:
+                    raise ValueError("Повтор идентификатора")
                 seen.add(value.id)
-                phrases.add(value.text.casefold())
-                if value.active:
+                key = query_key(value.text)
+                if value.active and key and key not in phrases:
+                    phrases.add(key)
                     groups.setdefault(value.topic, []).append(value)
         # Сначала по одной фразе из каждой темы, затем вторые и т. д.
         self.topics = list(groups)

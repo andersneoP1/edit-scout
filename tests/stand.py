@@ -123,7 +123,7 @@ def build():
             html = (DIST / "index.html").read_text(encoding="utf8")
             style = """<style>
             body::after, dialog[open]::after{content:"Тестовый стенд · Синтетические данные";position:fixed;z-index:9999;bottom:0;left:50%;transform:translateX(-50%);pointer-events:none;white-space:nowrap;color:#fff;font:600 11px/18px Arial;background:#5937a5;border-radius:6px 6px 0 0;padding:0 10px}
-            @media(max-width:760px){body::after, dialog[open]::after{top:0;bottom:auto;border-radius:0 0 6px 6px}}
+            @media(max-width:820px){body::after, dialog[open]::after{top:0;bottom:auto;border-radius:0 0 6px 6px}}
             </style>"""
             return HTMLResponse(html.replace("</head>", style + "</head>"))
         return await call_next(request)

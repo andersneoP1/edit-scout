@@ -1,5 +1,17 @@
 import { expect, it } from 'vitest'
-import { defaults, validateOptions, duration, suggest } from './liveData'
+import { defaults, validateOptions, duration, suggest, canEmbed } from './liveData'
+import { starterPresets } from './searchPresets'
+it('Пресеты берут действующие фразы из изменённой библиотеки', () => {
+  const p = { id: 't1-21', text: 'Моя мастерская', active: true, intent: 'опыт', topic: 'Бизнес' }
+  expect(starterPresets([p])[0].spec.queries).toEqual([p.text])
+  expect(starterPresets([{ ...p, active: false }])).toEqual([])
+  expect(suggest([], [], [], ['Моё дело', 'МОЕ   ДЕЛО!', '...'], 3)).toEqual(['Моё дело'])
+})
+it('Встроенный просмотр требует известной маркировки', () => {
+  expect(canEmbed({ embed: true })).toBe(false)
+  expect(canEmbed({ embed: true, madeForKids: true })).toBe(false)
+  expect(canEmbed({ embed: true, madeForKids: false })).toBe(true)
+})
 it('Одна и та же фраза в разном регистре учитывается один раз', () => {
   expect(suggest([], [], [], ['Москва', 'МОСКВА'], 2)).toEqual(['Москва'])
 })

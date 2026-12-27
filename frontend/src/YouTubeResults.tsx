@@ -11,7 +11,7 @@ import {
   NotebookPen,
 } from 'lucide-react'
 import { IconButton, Modal, Select } from './ui'
-import { duration, type Video, type Desk, type Mutate, type Observation } from './liveData'
+import { canEmbed, duration, type Video, type Desk, type Mutate, type Observation } from './liveData'
 import { when } from './Connection'
 const format = (n: string | null) => (n === null ? '—' : BigInt(n).toLocaleString('ru-RU'))
 const link = (item: Video) => 'https://www.youtube.com/watch?v=' + item.video
@@ -206,7 +206,7 @@ export function Profile({
             )}
             <Details item={v} />
             <div className="conn-actions">
-              {v.embed && !playing && (
+              {canEmbed(v) && !playing && (
                 <button className="btn" onClick={() => play(true)}>
                   <Play />
                   Открыть плеер
@@ -216,11 +216,13 @@ export function Profile({
                 Открыть на YouTube <ExternalLink />
               </a>
             </div>
-            {(!v.embed || playing) && (
+            {(!canEmbed(v) || playing) && (
               <p className="live-hint">
                 {playing
                   ? 'Если плеер не загрузился, откройте видео на YouTube.'
-                  : 'Встраивание недоступно. Используйте ссылку на видео.'}
+                  : v.embed && v.madeForKids !== false
+                    ? 'EditScout открывает детские видео и ролики с неизвестной возрастной маркировкой только на YouTube.'
+                    : 'Встраивание недоступно. Используйте ссылку на видео.'}
               </p>
             )}
             <details>

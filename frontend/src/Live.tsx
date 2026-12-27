@@ -349,7 +349,7 @@ export function Live({ switchMode }: { switchMode: () => void }) {
                 </>
               ) : page === 'search' ? (
                 <>
-                  <SearchForms {...{ data, phrases, run, mutate, pending }} />
+                  <SearchForms {...{ data, phrases, run, mutate, pending, show }} />
                   {!data.connection.available ? (
                     <div className="empty">
                       <Unplug />

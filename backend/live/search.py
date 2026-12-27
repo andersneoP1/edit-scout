@@ -9,6 +9,7 @@ from uuid import uuid4
 from pydantic import Field, model_validator
 
 from ..domain import Model
+from .library import query_key
 from .provider import Options, PageDetails, YouTubeProvider
 from .quota import LiveError, Mode
 from .youtube import Cost
@@ -27,9 +28,12 @@ class JobSpec(Model):
 
     @model_validator(mode="after")
     def check(self) -> Self:
-        if (self.mode == "manual" and (len(self.queries) != 1 or self.topics)) or len(
-            {q.casefold() for q in self.queries}
-        ) != len(self.queries):
+        keys = {query_key(q) for q in self.queries}
+        if (
+            (self.mode == "manual" and (len(self.queries) != 1 or self.topics))
+            or len(keys) != len(self.queries)
+            or "" in keys
+        ):
             raise ValueError("Проверьте выбор фраз")
         return self
 
@@ -168,9 +172,9 @@ class YouTubeSearchService:
         if not job or not 0 <= index < len(groups) or not groups[index]["token"]:
             raise LiveError("expired")
         group = groups[index]
-        spec = JobSpec.model_validate(job["spec"])
-        if spec.mode == "auto":
-            spec.mode = "manual"
-            spec.topics = []
-        spec.queries = [group["query"]]
+        # Старые подборки могут не пройти новую проверку уникальности целиком.
+        values = dict(job["spec"], queries=[group["query"]])
+        if values["mode"] == "auto":
+            values.update(mode="manual", topics=[])
+        spec = JobSpec.model_validate(values)
         return self.start(spec, group["token"])

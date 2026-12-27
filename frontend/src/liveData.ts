@@ -61,6 +61,7 @@ export type Video = {
   duration: string | null
   thumbnail: string | null
   embed: boolean | null
+  madeForKids?: boolean | null
   available: boolean
 }
 export type Group = { query: string; items: Video[]; next: boolean }
@@ -97,6 +98,29 @@ export function validateOptions(o: Options) {
     return 'На странице может быть от 1 до 50 роликов'
   return ''
 }
+export function queryKey(text: string) {
+  return text
+    .normalize('NFKC')
+    .toLowerCase()
+    .replaceAll('ё', 'е')
+    .replace(/[\s.,!?…:;]+/g, ' ')
+    .trim()
+}
+export function canEmbed(v: Pick<Video, 'embed' | 'madeForKids'>) {
+  return v.embed === true && v.madeForKids === false
+}
+export function cachedSearch(desk: Pick<Desk, 'history' | 'cached'>, spec: Spec) {
+  const keys = spec.queries.map(queryKey)
+  return desk.history.find(
+    (h) =>
+      h.status === 'done' &&
+      !h.page &&
+      desk.cached.includes(h.id) &&
+      h.spec.queries.length === keys.length &&
+      h.spec.queries.every((q, i) => queryKey(q) === keys[i]) &&
+      (Object.keys(defaults) as (keyof Options)[]).every((k) => spec.options[k] === h.spec.options[k]),
+  )
+}
 export function suggest(
   phrases: Phrase[],
   topics: string[],
@@ -109,7 +133,7 @@ export function suggest(
     .map((p) => p.text)
   const distinct = new Map<string, string>()
   for (const text of [...custom, ...available]) {
-    const key = text.trim().toLowerCase()
+    const key = queryKey(text)
     if (key && !distinct.has(key)) distinct.set(key, text.trim())
   }
   return [...distinct.values()].slice(0, limit)
