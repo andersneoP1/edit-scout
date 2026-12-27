@@ -5,7 +5,7 @@ async function request(path: string, method: string, body?: unknown, signal?: Ab
     method,
     headers: {
       'Content-Type': 'application/json',
-      'X-EditScout': path.startsWith('live/') ? 'live' : 'demo',
+      'X-EditScout': path.startsWith('live/') ? 'live' : path.startsWith('local/') ? 'local' : 'demo',
     },
     body: JSON.stringify(body),
     signal,

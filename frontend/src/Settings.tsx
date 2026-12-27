@@ -14,6 +14,7 @@ import { factors, sortNames, validate } from './format'
 import { Modal, Select, type Update } from './ui'
 import type { Workspace, Settings, Weights, View, Sort } from './types'
 import './settings.css'
+import { LocalAI } from './LocalAI'
 
 export function Preferences({
   switchMode,
@@ -197,7 +198,12 @@ export function Preferences({
                         Настроить в Live
                       </button>
                     ) : service === 'Ollama' ? (
-                      'Не подключена'
+                      <button
+                        className="link"
+                        onClick={() => document.getElementById('local-ai')?.focus()}
+                      >
+                        К настройкам ИИ
+                      </button>
                     ) : (
                       'Не подключён'
                     )}
@@ -222,6 +228,7 @@ export function Preferences({
           Сохранить настройки
         </button>
       </div>
+      <LocalAI />
       <section className="panel reset">
         <div>
           <h3>EditScout v{data.version} · Demo Mode</h3>

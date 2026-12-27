@@ -109,14 +109,14 @@ def respond(request):
     return http.Response(200, json={"items": items})
 
 
-def build():
+def build(*, local_models=False):
     app = create_app(
         ROOT / ".runtime" / "tests" / f"{uuid4()}.sqlite",
         DIST,
         environment={},
         vault=MemoryVault(),
         transport=http.MockTransport(respond),
-        ollama_transport=http.MockTransport(ollama_response),
+        ollama_transport=None if local_models else http.MockTransport(ollama_response),
     )
 
     @app.middleware("http")

@@ -21,6 +21,7 @@ import { QuickLaunch } from './QuickReview'
 import { clearPosition, position } from './reviewKeys'
 import type { Desk, Spec, Mutate, Video, Entry, Group, Phrase } from './liveData'
 import './live.css'
+import { LocalAI } from './LocalAI'
 
 const states: Record<string, string> = {
   done: 'Завершён',
@@ -332,6 +333,7 @@ export function Live({ switchMode }: { switchMode: () => void }) {
                     <ConnectionPanel access={data} refresh={refresh} />
                     <BudgetPanel access={data} refresh={refresh} />
                   </div>
+                  <LocalAI />
                   <section className="panel reset mt-5">
                     <div>
                       <h3>Очистка данных Live</h3>
