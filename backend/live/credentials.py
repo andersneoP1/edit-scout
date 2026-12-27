@@ -157,5 +157,7 @@ class CredentialStore:
                 db.put("settings", "credential", "off")
                 schedule = db.get("settings", "schedule")
                 if schedule:
-                    db.put("settings", "schedule", dict(schedule, enabled=False, next_run=None))
+                    schedule["plan"].update(enabled=False, paused=False)
+                    schedule.update(next_run=None, reason=None)
+                    db.put("settings", "schedule", schedule)
             self.last_check = None

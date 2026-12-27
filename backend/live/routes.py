@@ -4,6 +4,7 @@ from pydantic import Field, SecretStr
 from .. import VERSION
 from ..domain import Model
 from .quota import Budget, LiveError
+from .scheduler import Schedule
 from .search import JobSpec
 
 router = APIRouter(prefix="/api/live")
@@ -52,6 +53,11 @@ async def configure(request: Request, budget: Budget):
     return connection(request.app.state)
 
 
+@router.put("/schedule")
+async def configure_schedule(request: Request, plan: Schedule):
+    return await request.app.state.scheduler.configure(plan)
+
+
 @router.get("/queries")
 async def queries(request: Request):
     return request.app.state.library.ordered()
@@ -95,11 +101,13 @@ async def remove(request: Request, name: str):
 async def workspace(request: Request):
     state = request.app.state
     access = connection(state)
+    schedule = state.scheduler.read()
     with request.app.state.live.transaction() as r:
         return {
             "version": VERSION,
             "mode": "live",
             **access,
+            "schedule": schedule,
             "active": state.jobs.active["id"] if state.jobs.active else None,
             "cached": [
                 row[0] for row in r.execute("SELECT name FROM records WHERE kind='results'")

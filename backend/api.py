@@ -26,6 +26,7 @@ from .live.library import QueryLibrary
 from .live.provider import YouTubeProvider
 from .live.quota import LiveError, QuotaManager
 from .live.routes import router as live_router
+from .live.scheduler import SearchScheduler
 from .live.search import YouTubeSearchService
 from .live.store import LiveStore
 from .live.youtube import YouTubeApiClient
@@ -120,10 +121,13 @@ def create_app(
             app.state.quota,
             YouTubeProvider(app.state.youtube),
         )
+        app.state.scheduler = SearchScheduler(app.state.jobs, app.state.library)
+        app.state.scheduler.start()
         app.state.searching = False
         try:
             yield
         finally:
+            await app.state.scheduler.close()
             await app.state.jobs.stop()
             await app.state.youtube.close()
             app.state.live.close()
