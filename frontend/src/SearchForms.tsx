@@ -14,6 +14,8 @@ import {
   Power,
   Pencil,
 } from 'lucide-react'
+import { QueryEditor, QueryPending, useQueryDraft } from './QueryEditor'
+import { sources } from './queryDraft'
 import { starterPresets } from './searchPresets'
 import { IconButton, Modal, Select } from './ui'
 import { modes, messages, when, type Mode } from './Connection'
@@ -196,10 +198,16 @@ function Bundle({
   const [feedback, notify] = useState('')
   const templates = starterPresets(phrases)
   const [editing, replace] = useState('')
-  const queries = suggest(phrases, chosen, excluded, custom, limit)
-  const spec: Spec = { queries, topics: chosen, mode: 'topic', options }
+  const draft = useQueryDraft()
+  const library = draft.source === 'library'
+  const queries = library ? suggest(phrases, chosen, excluded, custom, limit) : draft.review.queries
+  const spec: Spec = { queries, topics: library ? chosen : draft.review.topics, mode: 'topic', options }
   const valid =
-    limit > 0 && limit <= 25 && Number.isInteger(limit) && !!queries.length && !validateOptions(options)
+    !!queries.length &&
+    !validateOptions(options) &&
+    (library
+      ? limit > 0 && limit <= 25 && Number.isInteger(limit) && !editing
+      : !draft.pending && !draft.review.issue)
   function loadPreset(p: Preset) {
     select(p.spec.topics)
     add(p.spec.queries)
@@ -232,151 +240,180 @@ function Bundle({
   return (
     <Modal side title="Подборка запросов" close={close}>
       <div className="column live-form">
-        {templates.length > 0 && (
-          <div>
-            <label className="field">
-              Готовые пресеты
-              <Select
-                label="Готовые пресеты"
-                value={templates.some((p) => p.name === name) ? name : ''}
-                options={{
-                  '': 'Выберите подборку',
-                  ...Object.fromEntries(templates.map((p) => [p.name, p.name])),
+        <fieldset disabled={draft.pending}>
+          <legend>Источник фраз</legend>
+          <div className="topic-picks">
+            {(Object.keys(sources) as (keyof typeof sources)[]).map((key) => (
+              <button
+                type="button"
+                className="btn"
+                key={key}
+                aria-pressed={draft.source === key}
+                onClick={() => {
+                  draft.switchTo(key)
+                  notify('')
+                  rename('')
                 }}
-                onChange={(name) => {
-                  const preset = templates.find((p) => p.name === name)
-                  if (preset) loadPreset(preset)
-                  else rename('')
-                }}
-              />
-            </label>
-            <p className="live-hint">
-              Измените фразы и сохраните свой набор. Запросы о первых выпусках не гарантируют возраст
-              автора или канала, размер аудитории и формат видео.
-            </p>
-          </div>
-        )}
-        {data.presets.length > 0 && (
-          <details open>
-            <summary>Мои наборы</summary>
-            {data.presets.map((p) => (
-              <div key={p.name} className="phrase-row">
-                <button className="link" onClick={() => loadPreset(p)}>
-                  {p.name} · {p.spec.queries.length}
-                </button>
-                <IconButton
-                  label={'Удалить набор ' + p.name}
-                  onClick={() => mutate('presets', 'DELETE', p)}
-                >
-                  <Trash2 />
-                </IconButton>
-              </div>
+              >
+                {sources[key]}
+              </button>
             ))}
-          </details>
-        )}
-        <Topics
-          list={topics}
-          current={chosen}
-          select={(next) => {
-            select(next)
-            add(custom.filter((q) => !phrases.some((p) => p.text === q && !next.includes(p.topic))))
-          }}
-        />
-        <label className="weight">
-          Запросов за запуск
-          <input
-            type="number"
-            min="1"
-            max="25"
-            value={limit || ''}
-            onChange={(e) => change(Number(e.target.value))}
-          />
-        </label>
-        <div className="phrase-add">
-          <label className="field">
-            {editing ? 'Изменить запрос' : 'Своя фраза'}
-            <input
-              id="custom-phrase"
-              maxLength={200}
-              placeholder="Добавьте запрос"
-              value={text}
-              onChange={(e) => type(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  insert()
-                }
+          </div>
+        </fieldset>
+        {library ? (
+          <>
+            {templates.length > 0 && (
+              <div>
+                <label className="field">
+                  Готовые пресеты
+                  <Select
+                    label="Готовые пресеты"
+                    value={templates.some((p) => p.name === name) ? name : ''}
+                    options={{
+                      '': 'Выберите подборку',
+                      ...Object.fromEntries(templates.map((p) => [p.name, p.name])),
+                    }}
+                    onChange={(name) => {
+                      const preset = templates.find((p) => p.name === name)
+                      if (preset) loadPreset(preset)
+                      else rename('')
+                    }}
+                  />
+                </label>
+                <p className="live-hint">
+                  Измените фразы и сохраните свой набор. Запросы о первых выпусках не гарантируют возраст
+                  автора или канала, размер аудитории и формат видео.
+                </p>
+              </div>
+            )}
+            {data.presets.length > 0 && (
+              <details open>
+                <summary>Мои наборы</summary>
+                {data.presets.map((p) => (
+                  <div key={p.name} className="phrase-row">
+                    <button className="link" onClick={() => loadPreset(p)}>
+                      {p.name} · {p.spec.queries.length}
+                    </button>
+                    <IconButton
+                      label={'Удалить набор ' + p.name}
+                      onClick={() => mutate('presets', 'DELETE', p)}
+                    >
+                      <Trash2 />
+                    </IconButton>
+                  </div>
+                ))}
+              </details>
+            )}
+            <Topics
+              list={topics}
+              current={chosen}
+              select={(next) => {
+                select(next)
+                add(custom.filter((q) => !phrases.some((p) => p.text === q && !next.includes(p.topic))))
               }}
             />
-          </label>
-          <button className="btn" onClick={insert} disabled={!queryKey(text)}>
-            {editing ? (
-              'Заменить'
-            ) : (
-              <>
-                <Plus />
-                Добавить
-              </>
-            )}
-          </button>
-        </div>
-        {editing && (
-          <button
-            className="link"
-            onClick={() => {
-              type('')
-              replace('')
-            }}
-          >
-            Отменить правку
-          </button>
-        )}
-        <div>
-          <h3>Будут отправлены · {queries.length}</h3>
-          {!queries.length && <p className="live-hint">Выберите тему или добавьте свою фразу.</p>}
-          {queries.map((q) => (
-            <div key={q} className="phrase-row">
-              <span className="grow">
-                {q}
-                <small>{phrases.find((p) => p.text === q)?.intent || 'своя фраза'}</small>
-              </span>
-              <IconButton
-                label={'Изменить ' + q}
-                onClick={() => {
-                  replace(q)
-                  type(q)
-                  document.getElementById('custom-phrase')?.focus()
-                }}
-              >
-                <Pencil />
-              </IconButton>
-              <IconButton
-                label={'Исключить ' + q}
-                onClick={() => {
-                  hide([...excluded, q])
-                  add(custom.filter((t) => t !== q))
-                  if (editing === q) {
-                    replace('')
-                    type('')
-                  }
-                }}
-              >
-                <Trash2 />
-              </IconButton>
+            <label className="weight">
+              Запросов за запуск
+              <input
+                type="number"
+                min="1"
+                max="25"
+                value={limit || ''}
+                onChange={(e) => change(Number(e.target.value))}
+              />
+            </label>
+            <div className="phrase-add">
+              <label className="field">
+                {editing ? 'Изменить запрос' : 'Своя фраза'}
+                <input
+                  id="custom-phrase"
+                  maxLength={200}
+                  placeholder="Добавьте запрос"
+                  value={text}
+                  onChange={(e) => type(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      insert()
+                    }
+                  }}
+                />
+              </label>
+              <button className="btn" onClick={insert} disabled={!queryKey(text)}>
+                {editing ? (
+                  'Заменить'
+                ) : (
+                  <>
+                    <Plus />
+                    Добавить
+                  </>
+                )}
+              </button>
             </div>
-          ))}
-          {excluded.length > 0 && (
-            <button
-              className="link mt-2"
-              onClick={() => {
-                add([...custom, ...excluded.filter((t) => !phrases.some((p) => p.text === t))])
-                hide([])
-              }}
-            >
-              Вернуть исключённые · {excluded.length}
-            </button>
-          )}
-        </div>
+            {editing && (
+              <button
+                className="link"
+                onClick={() => {
+                  type('')
+                  replace('')
+                }}
+              >
+                Отменить правку
+              </button>
+            )}
+            <div>
+              <h3>Будут отправлены · {queries.length}</h3>
+              {!queries.length && <p className="live-hint">Выберите тему или добавьте свою фразу.</p>}
+              {queries.map((q) => (
+                <div key={q} className="phrase-row">
+                  <span className="grow">
+                    {q}
+                    <small>{phrases.find((p) => p.text === q)?.intent || 'своя фраза'}</small>
+                  </span>
+                  <IconButton
+                    label={'Изменить ' + q}
+                    onClick={() => {
+                      replace(q)
+                      type(q)
+                      document.getElementById('custom-phrase')?.focus()
+                    }}
+                  >
+                    <Pencil />
+                  </IconButton>
+                  <IconButton
+                    label={'Исключить ' + q}
+                    onClick={() => {
+                      hide([...excluded, q])
+                      add(custom.filter((t) => t !== q))
+                      if (editing === q) {
+                        replace('')
+                        type('')
+                      }
+                    }}
+                  >
+                    <Trash2 />
+                  </IconButton>
+                </div>
+              ))}
+              {excluded.length > 0 && (
+                <button
+                  className="link mt-2"
+                  onClick={() => {
+                    add([...custom, ...excluded.filter((t) => !phrases.some((p) => p.text === t))])
+                    hide([])
+                  }}
+                >
+                  Вернуть исключённые · {excluded.length}
+                </button>
+              )}
+            </div>
+          </>
+        ) : (
+          <QueryEditor
+            {...{ draft, phrases, topics, close }}
+            language={(relevanceLanguage) => update({ ...options, relevanceLanguage })}
+          />
+        )}
         <details>
           <summary>Параметры поиска</summary>
           <Parameters value={options} apply={update} />
@@ -388,7 +425,7 @@ function Bundle({
           </label>
           <button
             className="btn"
-            disabled={!valid || !name.trim() || !!editing}
+            disabled={!valid || !name.trim()}
             onClick={async () =>
               notify(
                 (await mutate('presets', 'PUT', { name, spec }))
@@ -405,14 +442,20 @@ function Bundle({
         {feedback && <p role="status">{feedback}</p>}
       </div>
       <div className="foot">
-        <small className="live-hint grow">
-          Поиск · {queries.length} из {data.quota.left.topic} доступных
-          <br />
-          Прочие · до {queries.length * 2} без повторов
-        </small>
-        <button className="btn primary" disabled={!valid || !!editing} onClick={() => submit(spec)}>
-          Применить подборку · {queries.length}
-        </button>
+        {draft.pending ? (
+          <QueryPending fail={draft.fail} />
+        ) : (
+          <>
+            <small className="live-hint grow">
+              Поиск · {queries.length} из {data.quota.left.topic} доступных
+              <br />
+              Прочие · до {queries.length * 2} без повторов
+            </small>
+            <button className="btn primary" disabled={!valid} onClick={() => submit(spec)}>
+              Применить подборку · {queries.length}
+            </button>
+          </>
+        )}
       </div>
     </Modal>
   )
@@ -451,6 +494,23 @@ function AutoForm({
     <Modal side title="Настройки автопоиска" close={close}>
       <div className="column live-form">
         <Topics list={topics} current={p.topics} select={(topics) => set({ topics })} />
+        <div>
+          <label className="schedule-ai">
+            <input
+              type="checkbox"
+              checked={p.use_ai ?? false}
+              onChange={(e) => set({ use_ai: e.target.checked })}
+            />
+            Подбирать запросы через локальный ИИ
+          </label>
+          {p.use_ai && (
+            <p className="live-hint">
+              По одной теме за цикл. Язык фраз русский или английский при выборе en. Если ИИ недоступен,
+              используем русскую библиотеку и сообщим об этом в автопоиске. Сохранение не включает
+              выключенное расписание.
+            </p>
+          )}
+        </div>
         <fieldset>
           <legend>Рабочие дни</legend>
           <div className="topic-picks">
@@ -704,6 +764,15 @@ export function SearchForms({
             Доступно сегодня · {Math.max(0, Math.min(left, plan.limit - quota.used.auto))}. Следующий
             запуск · {schedule.next_run ? when(schedule.next_run) : 'не назначен'}
           </p>
+          <p>
+            Источник фраз ·{' '}
+            {plan.use_ai ? 'локальный ИИ с резервной библиотекой' : 'локальная библиотека'}
+          </p>
+          {schedule.notice && (
+            <p role="status" className="issue">
+              {schedule.notice}
+            </p>
+          )}
           {schedule.reason && <p className="issue">{messages[schedule.reason]}</p>}
           <div className="conn-actions">
             <button className="btn" onClick={() => open('plan')}>

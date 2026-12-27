@@ -1,0 +1,78 @@
+import { expect, test } from '@playwright/test'
+import { actions, offline } from './stand'
+
+test('Подборка ИИ, замена одной фразы, ручная правка и смешанный режим без поиска', async ({
+  page,
+  request,
+}) => {
+  const issues = await offline(page)
+  const { button, fit } = actions(page)
+  const headers = { 'X-EditScout': 'local' }
+  await request.put('/api/local/settings', { headers, data: { enabled: true } })
+  let searches = 0
+  page.on('request', (r) => {
+    if (r.url().endsWith('/live/search')) searches++
+  })
+  await page.goto('/#live')
+  await button('По тематике').click()
+  await button('Выбрать тематики').click()
+  await button('Генерация через ИИ').click()
+  await page.getByLabel('Дополнительное описание').fill('Ищу предпринимателей с небольшой командой')
+  await page.getByLabel('Исключаемые слова').fill('вебинар')
+  await button('Сгенерировать фразы').click()
+  const first = page.getByLabel('Фраза 1', { exact: true })
+  await expect(first).toHaveValue('Как я открыл студию дизайна')
+  await button('Сгенерировать заново фразу 1').click()
+  await expect(first).toHaveValue('Что нужно знать при найме команды')
+  await expect(page.getByLabel('Фраза 2', { exact: true })).toHaveValue('Первый заказ домашней пекарни')
+  await first.fill('ПЕРВЫЙ заказ домашней пекарни!')
+  await expect(button('Применить подборку · 5')).toBeDisabled()
+  await first.fill('Вебинар сегодня')
+  await expect(button('Применить подборку · 5')).toBeDisabled()
+  await first.fill('Мой первый найм')
+  await page.getByLabel('Выбрать фразу 3').uncheck()
+  await button('Удалить фразу 2').click()
+  await expect(button('Применить подборку · 3')).toBeEnabled()
+  await page.getByLabel('Название набора').fill('Фразы тестового ИИ')
+  await button('Сохранить набор').click()
+  await expect(page.getByText('Набор сохранён')).toBeVisible()
+  await button('Комбинированный режим').click()
+  await button('Сгенерировать фразы').click()
+  await expect(page.locator('.ai-idea')).toHaveCount(5)
+  await expect(page.locator('.ai-idea').filter({ hasText: 'Библиотека' })).toHaveCount(2)
+  await expect(page.locator('.ai-preview h3')).toBeFocused()
+  for (const width of [1440, 768, 360]) {
+    await page.setViewportSize({ width, height: width === 768 ? 1024 : 850 })
+    await page
+      .locator('dialog .live-form')
+      .evaluate((el) => el.scrollTo({ top: 0, behavior: 'instant' }))
+    await expect(button('Комбинированный режим')).toBeInViewport()
+    await fit()
+    await page.screenshot({ path: '../.runtime/tests/ai-criteria-' + width + '.png' })
+    await page.locator('.ai-preview h3').evaluate((el) => el.scrollIntoView({ block: 'start' }))
+    await fit()
+    await page.screenshot({ path: '../.runtime/tests/ai-queries-' + width + '.png' })
+  }
+  await button('Применить подборку · 5').click()
+  await expect(page.getByText('Проверить фразы · 5')).toBeVisible()
+  await page.reload()
+  await button('По тематике').click()
+  await button('Выбрать тематики').click()
+  await button('Фразы тестового ИИ · 3').click()
+  await expect(page.getByText('Мой первый найм', { exact: false }).first()).toBeVisible()
+  await button('Удалить набор Фразы тестового ИИ').click()
+  await button('Закрыть').click()
+  await button('Автопоиск').click()
+  await button('Настроить').click()
+  await page.getByLabel('Подбирать запросы через локальный ИИ').check()
+  await button('Сохранить расписание').click()
+  await expect(page.getByText('Автопоиск · Выключен')).toBeVisible()
+  await expect(page.getByText(/локальный ИИ с резервной библиотекой/)).toBeVisible()
+  await button('Настроить').click()
+  await page.getByLabel('Подбирать запросы через локальный ИИ').uncheck()
+  await button('Сохранить расписание').click()
+  await expect(page.getByText('Источник фраз · локальная библиотека')).toBeVisible()
+  await request.put('/api/local/settings', { headers, data: { enabled: false } })
+  expect(searches).toBe(0)
+  expect(issues).toEqual([])
+})

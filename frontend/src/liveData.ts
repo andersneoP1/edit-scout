@@ -20,6 +20,7 @@ export const defaults: Options = {
 }
 export type Spec = { mode: Mode; topics: string[]; queries: string[]; options: Options }
 export type Plan = {
+  use_ai?: boolean
   enabled: boolean
   paused: boolean
   topics: string[]
@@ -31,7 +32,12 @@ export type Plan = {
   count: number
   options: Options
 }
-export type Schedule = { plan: Plan; next_run: string | null; reason: string | null }
+export type Schedule = {
+  notice?: string | null
+  plan: Plan
+  next_run: string | null
+  reason: string | null
+}
 export type Entry = {
   id: string
   spec: Spec
