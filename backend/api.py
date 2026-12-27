@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Annotated, Literal, get_args
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import Field, model_validator
@@ -20,8 +21,11 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from . import VERSION
 from .domain import Filters, Format, Language, Model, Quality, Settings, State, Status, Topic
 from .fixtures.provider import DemoProvider
+from .live.credentials import CredentialStore
+from .live.quota import QuotaManager
 from .live.routes import router as live_router
 from .live.store import LiveStore
+from .live.youtube import YouTubeApiClient
 from .ports import ContentAnalyzer, ScoringService, SearchService, SocialProvider
 from .scoring import DemoAnalyzer, DemoScoring
 from .search import DemoSearch, evaluate
@@ -86,7 +90,14 @@ def csv_field(value: str):
 
 
 def create_app(
-    path: Path, dist: Path | None = None, delay: float = 0.32, services: Dependencies | None = None
+    path: Path,
+    dist: Path | None = None,
+    delay: float = 0.32,
+    services: Dependencies | None = None,
+    *,
+    transport=None,
+    vault=None,
+    environment=None,
 ):
     services = services or Dependencies()
 
@@ -94,10 +105,16 @@ def create_app(
     async def lifespan(app: FastAPI):
         app.state.engine = initialize(path, services.provider)
         app.state.live = LiveStore(path)
+        app.state.quota = QuotaManager(app.state.live)
+        app.state.youtube = YouTubeApiClient(app.state.quota, transport)
+        app.state.credentials = CredentialStore(
+            app.state.live, app.state.youtube, vault, environment
+        )
         app.state.searching = False
         try:
             yield
         finally:
+            await app.state.youtube.close()
             app.state.live.close()
             app.state.engine.dispose()
 
@@ -108,11 +125,29 @@ def create_app(
         TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"]
     )
 
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request: Request, exc: RequestValidationError):
+        return JSONResponse({"detail": "Проверьте переданные параметры"}, 422)
+
     @app.middleware("http")
     async def guard(request: Request, call_next):
-        if request.method not in {"GET", "HEAD"} and request.headers.get("x-editscout") != "demo":
-            return JSONResponse({"detail": "Запрос отклонён"}, 403)
+        origin = request.headers.get("origin")
+        expected = f"{request.url.scheme}://{request.headers.get('host', '')}"
+        if origin and origin != expected or request.headers.get("sec-fetch-site") == "cross-site":
+            return JSONResponse({"detail": "Недопустимый источник запроса"}, 403)
+        if request.method not in {"GET", "HEAD"}:
+            mode = "live" if request.url.path.startswith("/api/live/") else "demo"
+            if request.headers.get("x-editscout") != mode:
+                return JSONResponse({"detail": "Запрос отклонён"}, 403)
         response = await call_next(request)
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; "
+            "img-src 'self' https://*.ytimg.com https://*.ggpht.com https://*.googleusercontent.com; "
+            "style-src 'self' 'unsafe-inline'; frame-src https://www.youtube.com https://www.youtube-nocookie.com; connect-src 'self'"
+        )
         if request.url.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"
         return response

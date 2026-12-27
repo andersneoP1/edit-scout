@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     proxy: {
-      '/api': { target: process.env.EDITSCOUT_API || 'http://127.0.0.1:8765', changeOrigin: true },
+      '/api': { target: process.env.EDITSCOUT_API || 'http://127.0.0.1:8765', changeOrigin: false },
     },
   },
 })

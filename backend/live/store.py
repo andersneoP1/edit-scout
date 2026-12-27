@@ -38,6 +38,7 @@ class LiveStore:
     """One short SQLite transaction per local change, never held across HTTP."""
 
     def __init__(self, demo_path: Path):
+        demo_path.parent.mkdir(exist_ok=True, parents=True)
         self.path = demo_path.with_name(demo_path.stem + ".live.sqlite3")
         self.engine = create_engine(
             "sqlite:///" + self.path.as_posix(),
