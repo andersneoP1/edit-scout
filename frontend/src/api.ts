@@ -3,7 +3,10 @@ import type { Entry, Filters, Progress } from './types'
 async function request(path: string, method: string, body?: unknown, signal?: AbortSignal) {
   const response = await fetch('/api/' + path, {
     method,
-    headers: { 'Content-Type': 'application/json', 'X-EditScout': 'demo' },
+    headers: {
+      'Content-Type': 'application/json',
+      'X-EditScout': path.startsWith('live/') ? 'live' : 'demo',
+    },
     body: JSON.stringify(body),
     signal,
   })

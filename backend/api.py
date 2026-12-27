@@ -20,6 +20,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from . import VERSION
 from .domain import Filters, Format, Language, Model, Quality, Settings, State, Status, Topic
 from .fixtures.provider import DemoProvider
+from .live.routes import router as live_router
+from .live.store import LiveStore
 from .ports import ContentAnalyzer, ScoringService, SearchService, SocialProvider
 from .scoring import DemoAnalyzer, DemoScoring
 from .search import DemoSearch, evaluate
@@ -91,10 +93,12 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.engine = initialize(path, services.provider)
+        app.state.live = LiveStore(path)
         app.state.searching = False
         try:
             yield
         finally:
+            app.state.live.close()
             app.state.engine.dispose()
 
     app = FastAPI(
@@ -311,6 +315,7 @@ def create_app(
 
         return StreamingResponse(stream(), media_type="application/x-ndjson")
 
+    app.include_router(live_router)
     if dist is not None and dist.is_dir():
         app.mount("/", StaticFiles(directory=dist, html=True))
     return app

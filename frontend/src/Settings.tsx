@@ -16,10 +16,12 @@ import type { Workspace, Settings, Weights, View, Sort } from './types'
 import './settings.css'
 
 export function Preferences({
+  switchMode,
   data,
   save,
   update,
 }: {
+  switchMode: () => void
   data: Workspace
   save: (settings?: Settings) => Promise<boolean>
   update: Update
@@ -193,6 +195,9 @@ export function Preferences({
                 </div>
               ))}
             </dl>
+            <button className="btn mt-3" onClick={switchMode}>
+              Перейти в Live Mode
+            </button>
           </section>
         </div>
       </div>

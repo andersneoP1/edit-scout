@@ -359,6 +359,24 @@ nav small {
   font-weight: 500;
   color: var(--soft);
 }
+.aside-bottom button.demo {
+  height: auto;
+  padding: 15px 13px;
+  margin-bottom: 7px;
+  font-size: 12px;
+  gap: 10px;
+  color: var(--soft);
+  border-radius: 6px;
+}
+.aside-bottom button.demo.live i {
+  background: var(--violet);
+}
+@media (min-width: 701px) and (max-width: 1230px) {
+  .aside-bottom button.demo {
+    display: flex;
+    justify-content: center;
+  }
+}
 .demo i {
   display: block;
   width: 7px;

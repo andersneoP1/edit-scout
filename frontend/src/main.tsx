@@ -3,10 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { MotionConfig } from 'motion/react'
 import {
   Search,
-  Star,
   CircleHelp,
-  PanelLeftClose,
-  PanelLeftOpen,
   ScanSearch,
   X,
   LoaderCircle,
@@ -14,9 +11,6 @@ import {
   Tag,
   Video,
   Download,
-  Database,
-  History,
-  Settings as SettingsIcon,
   RotateCcw,
   Square,
 } from 'lucide-react'
@@ -33,26 +27,19 @@ import { SearchLog } from './History'
 import { Profile } from './Profile'
 import { Results } from './Results'
 
-const pages = {
-  search: 'Поиск',
-  database: 'База блогеров',
-  favorites: 'Избранное',
-  history: 'История поиска',
-  settings: 'Настройки',
-}
-const nav = {
-  search: Search,
-  database: Database,
-  favorites: Star,
-  history: History,
-  settings: SettingsIcon,
-}
-function route(): Page {
-  const name = location.hash.slice(1)
-  return Object.hasOwn(nav, name) ? (name as Page) : 'search'
-}
+import { Sidebar, route, pages } from './Sidebar'
+import { Live } from './Live'
 
 function App() {
+  const [live, mode] = useState(() => sessionStorage.getItem('mode') === 'live')
+  function switchMode() {
+    sessionStorage.setItem('mode', live ? 'demo' : 'live')
+    mode(!live)
+    window.scrollTo(0, 0)
+  }
+  return live ? <Live switchMode={switchMode} /> : <Demo switchMode={switchMode} />
+}
+function Demo({ switchMode }: { switchMode: () => void }) {
   const [workspace, set] = useState<Workspace>()
   const [error, fail] = useState(false)
   const load = useCallback(async () => {
@@ -82,10 +69,10 @@ function App() {
         <i />
       </div>
     )
-  return <Desk initial={workspace} />
+  return <Desk switchMode={switchMode} initial={workspace} />
 }
 
-function Desk({ initial }: { initial: Workspace }) {
+function Desk({ initial, switchMode }: { initial: Workspace; switchMode: () => void }) {
   const [data, set] = useState(initial)
   const [page, go] = useState(route)
   const [collapsed, fold] = useState(() => localStorage.getItem('collapsed') === 'true')
@@ -267,56 +254,15 @@ function Desk({ initial }: { initial: Workspace }) {
   }
   return (
     <div className={'layout ' + (collapsed ? 'collapsed' : '')}>
-      <aside>
-        <a href="#search" className="brand" aria-label="EditScout">
-          <img alt="" width="32" height="32" src="/mark.svg" />
-          <span>EditScout</span>
-        </a>
-        <nav aria-label="Основное меню">
-          {(Object.keys(nav) as (keyof typeof nav)[]).map((key) => {
-            const I = nav[key]
-            return (
-              <a
-                key={key}
-                aria-label={pages[key]}
-                title={pages[key]}
-                href={'#' + key}
-                aria-current={page === key ? 'page' : undefined}
-              >
-                <I />
-                <span className="nav-long">{pages[key]}</span>
-                <span className="nav-short">
-                  {key === 'database' ? 'База' : key === 'history' ? 'История' : pages[key]}
-                </span>
-                {(key === 'database' || key === 'favorites') && counts[key] > 0 && (
-                  <small>{counts[key]}</small>
-                )}
-              </a>
-            )
-          })}
-        </nav>
-        <div className="aside-bottom">
-          <div className="demo" title={'Demo Mode · v' + data.version}>
-            <i />
-            <span>Demo Mode</span>
-            <small>v{data.version}</small>
-          </div>
-          <button
-            title={collapsed ? 'Развернуть меню' : 'Свернуть меню'}
-            onClick={() => {
-              localStorage.setItem('collapsed', String(!collapsed))
-              fold(!collapsed)
-            }}
-          >
-            {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
-            <span>Свернуть меню</span>
-          </button>
-        </div>
-      </aside>
+      <Sidebar {...{ page, collapsed, fold, counts, switchMode }} version={data.version} />
       <main>
         <header className="heading">
           <h1>{page === 'search' ? 'Поиск блогеров' : pages[page]}</h1>
-          {page === 'search' && <span className="demo-label">Демо</span>}
+          {page === 'search' && (
+            <button onClick={switchMode} className="demo-label">
+              Демо
+            </button>
+          )}
           <div className="flex gap-2 items-center">
             {page === 'search' && (
               <Presets
@@ -347,7 +293,7 @@ function Desk({ initial }: { initial: Workspace }) {
         </header>
         <div className="page" key={page}>
           {page === 'settings' ? (
-            <Preferences data={data} save={saveSettings} update={update} />
+            <Preferences switchMode={switchMode} data={data} save={saveSettings} update={update} />
           ) : page === 'history' ? (
             <SearchLog
               history={data.history}
