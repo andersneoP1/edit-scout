@@ -703,7 +703,7 @@ tr.selected {
   letter-spacing: -0.007em;
   align-items: flex-start;
   margin: 16px 0;
-  min-height: 39px;
+  min-height: 0;
 }
 .reason span {
   display: -webkit-box;
@@ -1262,6 +1262,103 @@ progress {
   }
   .library .search-input {
     flex-basis: 100%;
+  }
+}
+.demo-label {
+  display: none;
+}
+@media (max-width: 1230px) {
+  .demo-label {
+    display: block;
+    border: 1px solid #37313f;
+    color: #c3afea;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 510;
+    padding: 2px 6px;
+    background: #211d2b;
+    margin-right: auto;
+  }
+  .heading:has(.demo-label) h1 {
+    margin: 0;
+  }
+}
+@media (min-width: 970px) and (max-width: 1060px) {
+  .search-row {
+    flex-wrap: nowrap;
+  }
+  .search-row .search-input {
+    flex-basis: auto;
+  }
+}
+@media (min-width: 701px) and (max-width: 895px) {
+  .discovery .ghost {
+    width: 33px;
+    padding: 0;
+    font-size: 0;
+    gap: 0;
+  }
+  .filter-row {
+    gap: 6px;
+  }
+  .discovery .filter-row > .select svg + select {
+    padding: 0 24px 0 31px;
+  }
+  .discovery .filter-row > .select svg:first-child {
+    left: 9px;
+  }
+  .discovery .filter-row > .select svg:last-child {
+    right: 7px;
+  }
+  .discovery .filter-row > .select,
+  .all-filters {
+    font-size: 12px;
+  }
+  .all-filters {
+    padding: 0 8px;
+  }
+}
+@media (max-width: 700px) {
+  .checkbox,
+  .icon {
+    position: relative;
+  }
+  .checkbox:before {
+    content: '';
+    position: absolute;
+    inset: -11px;
+  }
+  .tools .select-all {
+    min-height: 42px;
+  }
+  .demo-label {
+    padding: 2px 5px;
+  }
+  .toast {
+    bottom: auto;
+    top: 10px;
+  }
+  .search-row .search-input input,
+  .library .search-input input {
+    font-size: 16px;
+  }
+  .search-row .search-input input::placeholder,
+  .library .search-input input::placeholder {
+    font-size: 13px;
+  }
+  .profile .field textarea {
+    font-size: 16px;
+  }
+  .creator footer {
+    gap: 6px;
+  }
+  .creator footer .checkbox {
+    margin-left: 5px;
+  }
+}
+@media (max-width: 359px) {
+  .heading .demo-label {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

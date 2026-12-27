@@ -47,6 +47,8 @@ type Props = {
   open: (p: Person) => void
   exportRows: (ids: string[]) => void
   statuses: Status[]
+  visible: number
+  show: (n: number) => void
   reset: () => void
 }
 const themes: Record<string, typeof Tag> = {
@@ -114,9 +116,10 @@ export function Results({
   exportRows,
   statuses,
   reset,
+  visible,
+  show,
 }: Props) {
   const [selected, select] = useState<string[]>([])
-  const [visible, show] = useState(24)
   const [menu, setMenu] = useState<string>()
   const [remove, confirm] = useState<string[]>()
   const db = page === 'database'

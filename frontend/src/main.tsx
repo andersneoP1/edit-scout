@@ -98,9 +98,12 @@ function Desk({ initial }: { initial: Workspace }) {
   const [profile, inspect] = useState<string>()
   const [help, explain] = useState(false)
   const [notice, tell] = useState<Notice>()
-  const [dbQuery, filterDB] = useState('')
-  const [dbStatus, statusDB] = useState('')
-  const [dbTopic, topicDB] = useState('')
+  const emptyLibrary = { dbQuery: '', dbStatus: '', dbTopic: '' }
+  const [libraries, changeLibraries] = useState<Record<string, typeof emptyLibrary>>({})
+  const { dbQuery, dbStatus, dbTopic } = libraries[page] || emptyLibrary
+  const library = (patch: Partial<typeof emptyLibrary>) =>
+    changeLibraries((d) => ({ ...d, [page]: { ...emptyLibrary, ...d[page], ...patch } }))
+  const [visible, show] = useState<Record<string, number>>({})
   const [generation, bump] = useState(0)
   const controller = useRef<AbortController | null>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -183,6 +186,7 @@ function Desk({ initial }: { initial: Workspace }) {
       results(result.ids)
       set((d) => ({ ...d, history: [result.history, ...d.history] }))
       bump((n) => n + 1)
+      show((d) => ({ ...d, search: 24 }))
       window.scrollTo(0, 0)
       tell({ message: 'Поиск завершён. Найдено авторов — ' + result.ids.length })
     } catch (e) {
@@ -213,10 +217,9 @@ function Desk({ initial }: { initial: Workspace }) {
       display(fresh.settings.view)
       setIssue('')
       positions.current = {}
+      show({})
       if (!settings) {
-        filterDB('')
-        statusDB('')
-        topicDB('')
+        changeLibraries({})
         fold(false)
         localStorage.removeItem('collapsed')
       }
@@ -313,6 +316,7 @@ function Desk({ initial }: { initial: Workspace }) {
       <main>
         <header className="heading">
           <h1>{page === 'search' ? 'Поиск блогеров' : pages[page]}</h1>
+          {page === 'search' && <span className="demo-label">Демо</span>}
           <div className="flex gap-2 items-center">
             {page === 'search' && (
               <Presets
@@ -427,8 +431,13 @@ function Desk({ initial }: { initial: Workspace }) {
                     />
                     <button
                       className="btn ghost"
+                      aria-label="Сбросить"
+                      title="Сбросить"
                       type="button"
-                      onClick={() => apply(data.defaults.filters)}
+                      onClick={() => {
+                        apply(data.defaults.filters)
+                        setIssue('')
+                      }}
                     >
                       <RotateCcw />
                       Сбросить
@@ -449,29 +458,27 @@ function Desk({ initial }: { initial: Workspace }) {
                       placeholder="Имя, никнейм или заметка"
                       aria-label="Поиск по списку"
                       value={dbQuery}
-                      onChange={(e) => filterDB(e.target.value)}
+                      onChange={(e) => library({ dbQuery: e.target.value })}
                     />
                   </div>
                   <Select
                     label="Тематика"
                     options={options(data.choices.topic, 'Все тематики')}
                     value={dbTopic}
-                    onChange={topicDB}
+                    onChange={(dbTopic) => library({ dbTopic })}
                     icon={<Tag />}
                   />
                   <Select
                     label="Статус"
                     options={options(data.choices.status, 'Все статусы')}
                     value={dbStatus}
-                    onChange={statusDB}
+                    onChange={(dbStatus) => library({ dbStatus })}
                     icon={<SlidersHorizontal />}
                   />
                   <IconButton
                     label="Сбросить фильтры списка"
                     onClick={() => {
-                      statusDB('')
-                      topicDB('')
-                      filterDB('')
+                      library(emptyLibrary)
                     }}
                   >
                     <RotateCcw />
@@ -480,6 +487,8 @@ function Desk({ initial }: { initial: Workspace }) {
               )}
               <Results
                 key={page + generation}
+                visible={visible[page] || 24}
+                show={(n) => show({ ...visible, [page]: n })}
                 {...{ people: list, page, view, sort, update, open, exportRows }}
                 onSort={order}
                 onView={display}
