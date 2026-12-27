@@ -34,6 +34,8 @@ from .local.ollama import LocalError, OllamaProvider
 from .local.routes import router as local_router
 from .local.service import InferenceService
 from .local.settings import LocalStore
+from .media.routes import router as media_router
+from .media.uploads import Uploads
 from .ports import ContentAnalyzer, ScoringService, SearchService, SocialProvider
 from .scoring import DemoAnalyzer, DemoScoring
 from .search import DemoSearch, evaluate
@@ -116,6 +118,8 @@ def create_app(
         app.state.local = InferenceService(
             OllamaProvider(ollama_transport), LocalStore(path), with_gpu=ollama_transport is None
         )
+        app.state.uploads = Uploads(app.state.local.store)
+        app.state.uploads.start()
         app.state.live = LiveStore(path)
         app.state.quota = QuotaManager(app.state.live)
         app.state.youtube = YouTubeApiClient(app.state.quota, transport)
@@ -139,6 +143,7 @@ def create_app(
         finally:
             await app.state.scheduler.close()
             await app.state.jobs.stop()
+            await app.state.uploads.close()
             await app.state.local.close()
             await app.state.youtube.close()
             app.state.live.close()
@@ -200,7 +205,7 @@ def create_app(
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; "
             "img-src 'self' https://*.ytimg.com https://*.ggpht.com https://*.googleusercontent.com; "
-            "style-src 'self' 'unsafe-inline'; frame-src https://www.youtube.com https://www.youtube-nocookie.com http://player.localhost:*; connect-src 'self'"
+            "media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-src https://www.youtube.com https://www.youtube-nocookie.com http://player.localhost:*; connect-src 'self'"
         )
         if request.url.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"
@@ -406,6 +411,7 @@ def create_app(
 
     app.include_router(live_router)
     app.include_router(local_router)
+    app.include_router(media_router)
     if dist is not None and dist.is_dir():
         app.mount("/", StaticFiles(directory=dist, html=True))
     return app
