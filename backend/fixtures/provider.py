@@ -3,7 +3,7 @@ from random import Random
 from statistics import mean
 from typing import get_args
 
-from ..domain import Creator, Format, Post
+from ..domain import Creator, Format, Post, PublicationAnalysis
 from .topics import TOPICS
 
 SEED = 914023
@@ -179,4 +179,35 @@ class DemoProvider:
                     metrics=metrics,
                 )
             )
+        for creator in creators:
+            enrich_demo(creator)
         return creators
+
+
+def enrich_demo(creator: Creator):
+    """Use an independent stream so adding evidence never shifts old identities."""
+    for key in ("product", "contact"):
+        creator.availability.setdefault(key, "known" if getattr(creator, key) else "absent")
+    for index, post in enumerate(creator.posts):
+        if post.analysis.origin or post.analysis.status != "not_analyzed":
+            continue
+        rng = Random(f"{SEED}-{creator.id}-{index}")
+        metrics = {
+            key: max(0, min(100, v + rng.randint(-12, 12))) if v is not None else None
+            for key, v in creator.metrics.items()
+        }
+        evidence = [v for v in metrics.values() if v is not None]
+        if not evidence:
+            continue
+        coverage = round(100 * len(evidence) / len(metrics))
+        post.analysis = PublicationAnalysis(
+            status="completed",
+            origin="demo",
+            metrics=metrics,
+            editing=round(mean(evidence)),
+            filming=max(0, min(100, creator.filming + rng.randint(-8, 8)))
+            if creator.filming is not None
+            else None,
+            completeness=coverage,
+            confidence=round(coverage * 0.75),
+        )

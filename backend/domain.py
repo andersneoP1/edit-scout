@@ -90,36 +90,66 @@ class Settings(Model):
     sort: Sort = "score"
 
 
+Availability = Literal["known", "absent", "unknown", "not_analyzed", "unavailable", "error"]
+AnalysisStatus = Literal[
+    "not_analyzed",
+    "queued",
+    "analyzing",
+    "completed",
+    "insufficient_data",
+    "failed",
+    "manual_review",
+]
+
+
+class PublicationAnalysis(Model):
+    status: AnalysisStatus = "not_analyzed"
+    origin: Literal["demo", "manual", "local_analysis"] | None = None
+    editing: Percent | None = None
+    filming: Percent | None = None
+    completeness: Percent | None = None
+    confidence: Percent | None = None
+    user_rating: Quality | Literal["Отсутствует"] | None = None
+    metrics: dict[str, Percent | None] = Field(default_factory=dict)
+
+
 class Post(Model):
     title: str
-    seconds: int
-    views: int
-    published: date
+    seconds: int | None = None
+    views: int | None = None
+    published: date | None = None
+    analysis: PublicationAnalysis = Field(default_factory=PublicationAnalysis)
 
 
 class Creator(Model):
     id: str
     name: str
-    username: str
-    avatar: int
-    female: bool
     platform: Platform
-    topic: Topic
-    bio: str
-    followers: int
-    views: int
-    last: date
-    monthly: int
-    format: Format
-    language: Language
-    product: str | None
-    contact: str | None
-    posts: list[Post]
-    filming: Percent
-    subtitles: bool
-    inserts: bool
-    shorts: bool
-    metrics: dict[str, Percent | None]
+    username: str | None = None
+    avatar: int | None = None
+    female: bool | None = None
+    topic: Topic | None = None
+    bio: str | None = None
+    followers: int | None = None
+    views: int | None = None
+    last: date | None = None
+    monthly: int | None = None
+    format: Format | None = None
+    language: Language | None = None
+    product: str | None = None
+    contact: str | None = None
+    posts: list[Post] = Field(default_factory=list)
+    filming: Percent | None = None
+    subtitles: bool | None = None
+    inserts: bool | None = None
+    shorts: bool | None = None
+    metrics: dict[str, Percent | None] = Field(default_factory=dict)
+    availability: dict[str, Availability] = Field(default_factory=dict)
+
+    def present(self, key: str) -> bool | None:
+        if getattr(self, key) is not None:
+            return True
+        return False if self.availability.get(key) == "absent" else None
 
 
 class State(Model):
@@ -132,8 +162,10 @@ class State(Model):
 
 
 class Analysis(Model):
-    editing: Percent
-    confidence: Percent
+    editing: Percent | None
+    confidence: Percent | None
+    status: AnalysisStatus = "not_analyzed"
+    completeness: Percent | None = None
     strengths: list[str]
     weaknesses: list[str]
     services: list[str]
@@ -141,7 +173,7 @@ class Analysis(Model):
 
 
 class Match(Model):
-    score: Percent
+    score: Percent | None
     priority: str
     factors: dict[str, Percent]
     reason: str

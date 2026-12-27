@@ -39,30 +39,36 @@ class DemoAnalyzer:
     def analyze(self, creator: Creator) -> Analysis:
         # Unobserved effects do not count as zero-quality editing.
         available = {k: v for k, v in creator.metrics.items() if v is not None}
-        editing = round(mean(available.values())) if available else 50
+        editing = round(mean(available.values())) if available else None
         ordered = sorted(available, key=available.get)
-        weak = [IMPROVEMENTS[k] for k in ordered if available[k] < 55][:3]
+        weak = [IMPROVEMENTS[k] for k in ordered if k in IMPROVEMENTS and available[k] < 55][:3]
         strengths = [k for k in reversed(ordered) if available[k] >= 70][:3]
-        if creator.filming >= 70:
+        if creator.filming is not None and creator.filming >= 70:
             strengths.insert(0, "Качественная съёмка")
-        if creator.monthly >= 5:
+        if creator.monthly is not None and creator.monthly >= 5:
             strengths.append("Регулярные выпуски")
         services = [pair[1] for pair in weak]
-        if not creator.shorts:
+        if creator.shorts is False:
             services.append("Собрать 3–4 коротких ролика из каждого выпуска")
-        if not creator.subtitles:
+        if creator.subtitles is False:
             services.append("Добавить субтитры")
-        if not creator.inserts:
+        if creator.inserts is False:
             services.append("Подобрать видеовставки по смыслу")
         verify = [
             "Бюджет и интерес к сотрудничеству неизвестны",
             "Проверьте полные выпуски и права на нарезку",
         ]
-        if not creator.contact:
+        if creator.present("contact") is False:
             verify.append("Нет открытого способа связи")
         return Analysis(
             editing=editing,
-            confidence=round(100 * len(available) / 14 * min(1, len(creator.posts) / 4)),
+            status="completed" if available else "insufficient_data",
+            completeness=round(100 * len(available) / len(creator.metrics))
+            if creator.metrics
+            else None,
+            confidence=round(100 * min(1, len(available) / 14) * min(1, len(creator.posts) / 4))
+            if available and creator.posts
+            else None,
             strengths=strengths,
             weaknesses=[pair[0] for pair in weak],
             services=services,
@@ -72,6 +78,23 @@ class DemoAnalyzer:
 
 class DemoScoring:
     def score(self, creator: Creator, analysis: Analysis, weights: Weights) -> Match:
+        if (
+            analysis.editing is None
+            or creator.filming is None
+            or not creator.posts
+            or creator.format is None
+            or creator.monthly is None
+            or creator.shorts is None
+            or any(p.seconds is None for p in creator.posts)
+            or creator.present("product") is None
+            or creator.present("contact") is None
+        ):
+            return Match(
+                score=None,
+                priority="Требуется проверка",
+                factors={},
+                reason="Недостаточно наблюдений для оценки.",
+            )
         opportunity = round((100 - analysis.editing) * (0.4 + 0.6 * creator.filming / 100))
         factors = {
             "potential": opportunity,
@@ -102,7 +125,7 @@ class DemoScoring:
             reason = "Монтаж уже на высоком уровне."
         elif creator.monthly >= 5 and not creator.shorts:
             reason = "Регулярные выпуски без коротких нарезок."
-        elif not creator.shorts:
+        elif creator.shorts is False:
             reason = "Длинные видео подходят для нарезки."
         else:
             reason = f"{creator.format}. Стоит проверить стиль монтажа."

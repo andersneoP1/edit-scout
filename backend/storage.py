@@ -5,6 +5,7 @@ from sqlalchemy import JSON, String, create_engine, delete, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 from .domain import Creator, Settings, State
+from .fixtures.provider import enrich_demo
 from .ports import SocialProvider
 
 
@@ -82,4 +83,11 @@ def initialize(path: Path, provider: SocialProvider):
     with Session(engine) as session, session.begin():
         if not session.get(Preferences, 1):
             seed(session, provider)
+        if session.connection().exec_driver_sql("PRAGMA user_version").scalar_one() == 0:
+            for profile in session.scalars(select(Profile)):
+                if profile.id.startswith("demo-"):
+                    creator = Creator.model_validate(profile.data)
+                    enrich_demo(creator)
+                    profile.data = creator.model_dump(mode="json")
+            session.connection().exec_driver_sql("PRAGMA user_version=1")
     return engine
