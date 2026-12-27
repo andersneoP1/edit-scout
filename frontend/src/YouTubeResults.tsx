@@ -272,6 +272,7 @@ export function Profile({
         <label className="field">
           Заметка
           <textarea
+            onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'nearest' })}
             maxLength={4000}
             placeholder="Что стоит запомнить о публикации"
             value={draft.note}
