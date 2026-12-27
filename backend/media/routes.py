@@ -2,11 +2,12 @@
 
 import asyncio
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response
 from starlette.requests import ClientDisconnect
 
 from ..local.ollama import LocalError
 from .comparison import Collections, Create, Edit, Selection, compare
+from .export import TYPES, Kind, render
 from .library import ALGORITHM, RecordId, ReportChange
 from .rating import Weights
 from .service import Start
@@ -107,3 +108,15 @@ async def delete_group(request: Request, key: RecordId, revision: int):
 @router.post("/compare")
 async def comparison(request: Request, body: Selection):
     return await asyncio.to_thread(compare, request.app.state.media.library, body)
+
+
+@router.get("/reports/{key}/export/{kind}")
+async def export_report(request: Request, key: RecordId, kind: Kind):
+    def content():
+        return render(request.app.state.media.library.read(key), kind)
+
+    return Response(
+        await asyncio.to_thread(content),
+        media_type=TYPES[kind],
+        headers={"Content-Disposition": f'attachment; filename="EditScout-{key[:10]}.{kind}"'},
+    )

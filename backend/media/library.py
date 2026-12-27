@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal
 
-from pydantic import Field, ValidationError
+from pydantic import Field, ValidationError, computed_field
 
 from ..domain import Model
 from ..local.ollama import LocalError
@@ -15,6 +15,7 @@ from .probe import MediaInfo
 from .rating import Weights, aggregate
 from .scenes import Scenes
 from .speech import Transcript
+from .subtitles import available
 from .vision import Vision
 
 ALGORITHM = "local-0.4.0-1"
@@ -65,6 +66,11 @@ class ReportBody(Model):
 class Report(ReportBody):
     summary: Summary
 
+    @computed_field
+    @property
+    def formats(self) -> list[str]:
+        return available(self.transcript, self.summary.clip)
+
 
 class ReportChange(Model):
     revision: Revision
@@ -114,7 +120,7 @@ class Library:
 
     def save(self, report: Report):
         # Сериализуем объёмный ответ до начала транзакции.
-        body = report.model_dump_json(exclude={"summary"})
+        body = report.model_dump_json(exclude={"summary", "formats"})
         key = report.summary.id
         with self.store.transaction() as db:
             db.execute(

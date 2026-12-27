@@ -20,6 +20,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import VERSION
 from .domain import Filters, Format, Language, Model, Quality, Settings, State, Status, Topic
+from .export_text import csv_field
 from .fixtures.provider import DemoProvider
 from .live.credentials import CredentialStore
 from .live.library import QueryLibrary
@@ -93,11 +94,6 @@ def session_for(request: Request):
 
 
 Database = Annotated[Session, Depends(session_for)]
-
-
-def csv_field(value: str):
-    # Keep user notes as plain text in spreadsheet software.
-    return "'" + value if value.lstrip().startswith(("=", "+", "-", "@")) else value
 
 
 def create_app(
