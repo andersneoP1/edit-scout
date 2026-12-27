@@ -1,0 +1,29 @@
+# Local configuration, state and exports
+.env*
+!.env.example
+.runtime/
+*.sqlite*
+*.db*
+*.csv
+*.log
+*.pem
+*.key
+*.pid
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage*
+# UI, tests and tooling
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+playwright-report/
+test-results/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
