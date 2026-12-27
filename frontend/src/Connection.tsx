@@ -37,7 +37,8 @@ export type Connection = {
 export type Access = { connection: Connection; quota: Quota; result?: string }
 export const messages: Record<string, string> = {
   missing: 'Не подключено',
-  configured: 'Ключ настроен. Проверка не проводилась',
+  configured: 'Ключ настроен. В этом сеансе ещё не проверялся',
+  cycle: 'Исчерпан лимит цикла с учётом повторов',
   connected: 'Подключено',
   testing: 'Проверка подключения',
   invalid: 'Неверный ключ',

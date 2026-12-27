@@ -32,11 +32,11 @@ import { Live } from './Live'
 
 function App() {
   const [live, mode] = useState(
-    () => location.hash === '#youtube' || sessionStorage.getItem('mode') === 'live',
+    () => ['#live', '#youtube'].includes(location.hash) || sessionStorage.getItem('mode') === 'live',
   )
   useEffect(() => {
     const open = () => {
-      if (location.hash === '#youtube') {
+      if (['#live', '#youtube'].includes(location.hash)) {
         sessionStorage.setItem('mode', 'live')
         mode(true)
       }
@@ -46,6 +46,7 @@ function App() {
     return () => window.removeEventListener('hashchange', open)
   }, [])
   function switchMode() {
+    if (location.hash === '#live') history.replaceState(null, '', '#search')
     if (location.hash === '#youtube') history.replaceState(null, '', '#settings')
     sessionStorage.setItem('mode', live ? 'demo' : 'live')
     mode(!live)

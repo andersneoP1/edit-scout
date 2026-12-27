@@ -107,7 +107,12 @@ export function suggest(
   const available = phrases
     .filter((p) => topics.includes(p.topic) && !excluded.includes(p.text))
     .map((p) => p.text)
-  return [...new Set([...custom, ...available])].slice(0, limit)
+  const distinct = new Map<string, string>()
+  for (const text of [...custom, ...available]) {
+    const key = text.trim().toLowerCase()
+    if (key && !distinct.has(key)) distinct.set(key, text.trim())
+  }
+  return [...distinct.values()].slice(0, limit)
 }
 export function duration(value: string | null) {
   if (!value) return '—'

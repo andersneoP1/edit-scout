@@ -27,14 +27,19 @@ import {
   type Mutate,
 } from './liveData'
 
-const ordering = {
+export const ordering: Record<string, string> = {
   relevance: 'По релевантности',
   date: 'Сначала новые',
   viewCount: 'По просмотрам',
   rating: 'По рейтингу YouTube',
   title: 'По названию',
 }
-const lengths = { any: 'Любая', short: 'Меньше 4 мин', medium: 'От 4 до 20 мин', long: 'Больше 20 мин' }
+export const lengths: Record<string, string> = {
+  any: 'Любая',
+  short: 'Меньше 4 мин',
+  medium: 'От 4 до 20 мин',
+  long: 'Больше 20 мин',
+}
 export function Parameters({ value: o, apply }: { value: Options; apply: (o: Options) => void }) {
   const set = (patch: Partial<Options>) => apply({ ...o, ...patch })
   return (

@@ -291,10 +291,36 @@ details[open] > summary {
   gap: 10px;
   cursor: pointer;
 }
+.sheet > .modal-inner:has(> .yt-review, > .live-form) {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+.sheet .yt-review,
+.sheet .live-form {
+  min-width: 0;
+  display: block;
+  margin: 0 -5px;
+  overflow: auto;
+  padding: 5px 5px 14px;
+  overscroll-behavior: contain;
+  scroll-padding-block: 12px;
+}
+.sheet .live-form > * + * {
+  margin-top: 18px;
+}
+.sheet .yt-review .field textarea {
+  scroll-margin-bottom: 16px;
+}
+.sheet dialog:not(.sheet) > .modal-inner {
+  height: auto;
+  max-height: 90dvh;
+  border-radius: 16px;
+}
 .yt-foot,
 .live-form + .foot {
-  position: sticky;
-  bottom: -1px;
+  margin-top: 0;
   background: #19191e;
   padding: 12px 0;
   border-top: 1px solid var(--border);

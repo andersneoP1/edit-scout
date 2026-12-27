@@ -15,7 +15,7 @@ import { ConnectionPanel, BudgetPanel, Policy, messages, modes, when, type Acces
 import { api } from './api'
 import { Sidebar, pages, route } from './Sidebar'
 import { Modal, Toast, type Notice } from './ui'
-import { SearchForms } from './SearchForms'
+import { SearchForms, ordering, lengths } from './SearchForms'
 import { Cards, Profile, Notes } from './YouTubeResults'
 import type { Desk, Spec, Mutate, Video, Entry, Group, Phrase } from './liveData'
 import './live.css'
@@ -78,8 +78,8 @@ function Journal({
               ))}
               <p className="live-hint">
                 Язык · {o.relevanceLanguage} / Регион · {o.regionCode || 'любой'} / Порядок YouTube ·{' '}
-                {o.order} / Длительность · {o.videoDuration} / До {o.maxResults} видео / С{' '}
-                {o.publishedAfter || 'начала'} до {o.publishedBefore || 'сегодня'}
+                {ordering[o.order]} / Длительность · {lengths[o.videoDuration]} / До {o.maxResults} видео
+                / С {o.publishedAfter || 'начала'} до {o.publishedBefore || 'сегодня'}
               </p>
             </details>
             <div className="conn-actions">
