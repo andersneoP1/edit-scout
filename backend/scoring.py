@@ -85,13 +85,19 @@ class DemoScoring:
         }
         score = round(sum(v * factors[k] for k, v in weights.model_dump().items()) / 100)
         if opportunity >= 35 and analysis.weaknesses:
-            issue = analysis.weaknesses[0].lower()
-            reason = (
-                ("Хорошая съёмка" if creator.filming >= 70 else "Есть потенциал")
-                + ", но "
-                + issue
-                + "."
-            )
+            issue = analysis.weaknesses[0]
+            if issue == "Заметные склейки" and creator.filming >= 70:
+                reason = "При хорошей съёмке заметны склейки."
+            elif issue == "Затянутые паузы" and creator.format == "Говорящая голова":
+                reason = "Длинные паузы замедляют речь в кадре."
+            elif issue == "Долгое вступление":
+                reason = "Во вступлении теряется главный тезис."
+            elif creator.monthly >= 9 and not creator.shorts:
+                reason = f"Нет нарезок при {creator.monthly} выпусках в месяц."
+            else:
+                reason = f"{issue}."
+                if analysis.services:
+                    reason += f" Можно {analysis.services[0].lower()}."
         elif analysis.editing >= 70:
             reason = "Монтаж уже на высоком уровне."
         elif creator.monthly >= 5 and not creator.shorts:
