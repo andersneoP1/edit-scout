@@ -1,48 +1,17 @@
 """Общее локальное пространство не зависит от подключения YouTube."""
 
-import asyncio
 from typing import Literal
 
 from fastapi import APIRouter, Request, Response
 
 from .diagnostics import diagnose, test_image
-from .ollama import InferenceCancelled, LLMProvider, LocalError
+from .ollama import LocalError
 from .queries import QueryRequest, Suggestions, generate_queries
-from .settings import AISettings, LocalStore
+from .resources import PROFILES
+from .service import ModelTask
+from .settings import AISettings
 
 router = APIRouter(prefix="/api/local")
-
-
-class InferenceService:
-    def __init__(self, provider: LLMProvider, store: LocalStore):
-        self.provider = provider
-        self.store = store
-        self.task: asyncio.Task | None = None
-
-    async def run(self, operation, *args):
-        settings = self.store.settings()
-        if not settings.enabled:
-            raise LocalError("Включите локальный ИИ в настройках.")
-        if self.task is not None:
-            raise LocalError("Локальная модель занята. Завершите текущий запрос.")
-        task = self.task = asyncio.create_task(operation(self.provider, settings, *args))
-        try:
-            return await task
-        except asyncio.CancelledError:
-            raise InferenceCancelled("Запрос отменён.") from None
-        finally:
-            self.task = None
-
-    async def stop(self):
-        task = self.task
-        if task:
-            task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
-
-    async def close(self):
-        await self.stop()
-        await self.provider.close()
-        self.store.close()
 
 
 @router.get("/settings")
@@ -53,9 +22,10 @@ async def read(request: Request):
 @router.put("/settings")
 async def configure(request: Request, settings: AISettings):
     service = request.app.state.local
+    service.store.configure(settings)
     if not settings.enabled:
         await service.stop()
-    return service.store.configure(settings)
+    return settings
 
 
 @router.post("/check")
@@ -86,3 +56,38 @@ async def query_preview(request: Request, spec: QueryRequest) -> Suggestions:
 async def stop(request: Request):
     await request.app.state.local.stop()
     return {"ok": True}
+
+
+@router.get("/resources")
+async def resources(request: Request):
+    service = request.app.state.local
+    return {
+        "system": await service.monitor.read(),
+        "profiles": PROFILES,
+        "profile": service.store.settings().profile,
+        "jobs": service.queue.records(),
+    }
+
+
+@router.get("/jobs")
+async def jobs(request: Request):
+    return request.app.state.local.queue.records()
+
+
+@router.post("/jobs/{kind}", status_code=202)
+async def submit(request: Request, kind: ModelTask, spec: QueryRequest | None = None):
+    return request.app.state.local.submit(kind, spec).job
+
+
+@router.get("/jobs/{key}")
+async def job(request: Request, key: str):
+    service = request.app.state.local
+    data = service.store.get("jobs", key)
+    if data is None:
+        raise LocalError("Задание не найдено.")
+    return {"job": data, "result": service.queue.result(key)}
+
+
+@router.post("/jobs/{key}/cancel")
+async def cancel(request: Request, key: str):
+    return {"cancelled": await request.app.state.local.queue.cancel(key)}

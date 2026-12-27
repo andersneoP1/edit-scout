@@ -21,17 +21,18 @@ class Picture(Structured):
 
 
 @lru_cache(maxsize=1)
-def test_image() -> bytes:
+def test_image(half: bool = False) -> bytes:
     """Синтетический PNG с двумя разными фигурами."""
 
     def chunk(tag, data):
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
 
-    w, h = 384, 224
+    scale = 2 if half else 1
+    w, h = 384 // scale, 224 // scale
     rows = bytearray()
-    for y in range(h):
+    for y in range(0, 224, scale):
         rows.append(0)
-        for x in range(w):
+        for x in range(0, 384, scale):
             if (x - 96) ** 2 + (y - 112) ** 2 <= 60**2:
                 rows.extend((36, 90, 230))
             elif 228 <= x < 348 and 52 <= y < 172:
@@ -52,7 +53,7 @@ async def diagnose(provider: LLMProvider, settings: AISettings, kind: Literal["t
             settings,
             "Назови по-русски цвет и форму каждой из двух фигур на картинке. В left укажи фигуру слева, в right — справа. Только цвет и форма.",
             Picture,
-            image=test_image(),
+            image=test_image(settings.profile == "eco"),
             limit=100,
         )
     return await provider.generate(

@@ -173,7 +173,7 @@ def prompt_for(spec, count, avoid, context):
 
 
 async def generate_queries(
-    provider: LLMProvider, settings: AISettings, spec: QueryRequest
+    provider: LLMProvider, settings: AISettings, spec: QueryRequest, *, progress=None
 ) -> Suggestions:
     start = perf_counter()
     items = []
@@ -187,6 +187,8 @@ async def generate_queries(
         count = min(batch, spec.count - len(items))
         if not count:
             break
+        if progress:
+            progress.step("Генерация фраз", len(items), spec.count)
         result = await provider.generate(
             settings,
             prompt_for(spec, count, avoid, settings.context),
@@ -206,6 +208,8 @@ async def generate_queries(
                 break
     if not items:
         raise LocalError("Ни одна фраза не прошла проверку. Уточните критерии и исключения.")
+    if progress:
+        progress.step("Проверка фраз", len(items), spec.count)
     return Suggestions(
         items=items,
         rejected=rejected,

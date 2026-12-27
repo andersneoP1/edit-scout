@@ -31,8 +31,8 @@ from .live.search import YouTubeSearchService
 from .live.store import LiveStore
 from .live.youtube import YouTubeApiClient
 from .local.ollama import LocalError, OllamaProvider
-from .local.routes import InferenceService
 from .local.routes import router as local_router
+from .local.service import InferenceService
 from .local.settings import LocalStore
 from .ports import ContentAnalyzer, ScoringService, SearchService, SocialProvider
 from .scoring import DemoAnalyzer, DemoScoring
@@ -113,7 +113,9 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.engine = initialize(path, services.provider)
-        app.state.local = InferenceService(OllamaProvider(ollama_transport), LocalStore(path))
+        app.state.local = InferenceService(
+            OllamaProvider(ollama_transport), LocalStore(path), with_gpu=ollama_transport is None
+        )
         app.state.live = LiveStore(path)
         app.state.quota = QuotaManager(app.state.live)
         app.state.youtube = YouTubeApiClient(app.state.quota, transport)
