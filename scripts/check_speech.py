@@ -13,9 +13,11 @@ import psutil
 from backend.local.resources import PROFILES, nvidia
 from backend.local.settings import LocalStore
 from backend.media.audio import measure
-from backend.media.options import Span
+from backend.media.editorial import review
+from backend.media.options import AnalysisOptions, Span
 from backend.media.probe import inspect_file
 from backend.media.process import ACTIVE
+from backend.media.shorts import shortlist
 from backend.media.speech import transcribe
 from backend.media.tools import RUNTIME
 from backend.media.uploads import Uploads
@@ -75,7 +77,7 @@ async def check(args, registry):
         ref = tokens(" ".join(r["text"] for r in reference if r["start"] < length))
         with registry.waveform(clip.length) as pcm:
             assert pcm
-            await measure(path, info, clip, pcm)
+            sound = await measure(path, info, clip, pcm)
             if args.cancel:
                 await cancellation(pcm, clip)
             for profile in args.profile:
@@ -88,7 +90,28 @@ async def check(args, registry):
                 assert all(
                     clip.start <= p.start < p.end <= clip.end for p in [*result.segments, *words]
                 )
-                text = tokens(" ".join(s.text for s in result.segments))
+                source = " ".join(s.text for s in result.segments)
+                text = tokens(source)
+                lines, events = review(result, sound, clip)
+                shorts = shortlist(lines, AnalysisOptions(), clip)
+                for k, short in enumerate(shorts):
+                    assert (
+                        20 <= short.duration <= 90
+                        and clip.start <= short.start < short.end <= clip.end
+                    )
+                    assert (
+                        short.hook.startswith(short.title.removesuffix("…"))
+                        and short.quote in source
+                        and short.hook in short.quote
+                        and short.summary in short.quote
+                    )
+                    assert not k or short.start >= shorts[k - 1].end
+                print(
+                    "Паузы",
+                    sum(e.code == "speech_pause" for e in events),
+                    "Shorts",
+                    [(s.start, s.end) for s in shorts],
+                )
                 print(
                     length,
                     profile,
